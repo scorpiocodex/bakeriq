@@ -139,7 +139,7 @@ export default function OrderDetailPanel({ orderId, open, onClose, onEdit, onDel
                 <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-200">
                   <span className="text-sm font-medium text-slate-900">Total</span>
                   <span className="font-mono font-medium text-slate-900">
-                    {formatINR(order.total)}
+                    {formatINR(order.total_amount)}
                   </span>
                 </div>
               </div>
