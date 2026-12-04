@@ -3,8 +3,8 @@
   Starts (or stops) the Android emulator used for the phone demo.
 
 .DESCRIPTION
-  Uses the AVD "BakeriQ_Phone" (Pixel 6, Android 14, Google Play) from the Android SDK in
-  %USERPROFILE%\Android\Sdk. Creates the AVD if it does not exist yet, starts it, waits until it
+  Uses the AVD "BakeriQ_Phone" (Pixel 6, Android 14, Google Play) from the Android SDK on this PC
+  (normally %USERPROFILE%\Android\Sdk). Creates the AVD if it does not exist yet, starts it, waits until it
   has booted, and tells you whether WhatsApp is installed. Your WhatsApp login lives inside the
   emulator and survives restarts (the emulator saves its state when you close it).
 
@@ -50,21 +50,22 @@ param(
     [string]$Gpu = 'angle_indirect'
 )
 
-$ErrorActionPreference = 'Stop'
+# 'Continue': adb writes to stderr while the phone boots, which Windows PowerShell 5.1 would treat as fatal.
+$ErrorActionPreference = 'Continue'
+. (Join-Path $PSScriptRoot 'common.ps1')
 function Ok($t)   { Write-Host "  OK    $t" -ForegroundColor Green }
 function Warn($t) { Write-Host "  WARN  $t" -ForegroundColor Yellow }
 function Info($t) { Write-Host "        $t" -ForegroundColor Gray }
 function Fail($t) { Write-Host ""; Write-Host "  FAILED  $t" -ForegroundColor Red; exit 1 }
 
 # ---- locate the SDK
-$candidates = @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME, (Join-Path $env:USERPROFILE 'Android\Sdk'), (Join-Path $env:LOCALAPPDATA 'Android\Sdk')) | Where-Object { $_ }
-$Sdk = $candidates | Where-Object { Test-Path (Join-Path $_ 'platform-tools\adb.exe') } | Select-Object -First 1
-if (-not $Sdk) { Fail 'Android SDK not found. Expected %USERPROFILE%\Android\Sdk with platform-tools and emulator installed.' }
+$Sdk = Get-SdkRoot
+if (-not (Test-Path (Join-Path $Sdk 'platform-tools\adb.exe'))) { Fail 'Android SDK not found. Run:  demo.bat setup' }
 $env:ANDROID_SDK_ROOT = $Sdk
 $adb = Join-Path $Sdk 'platform-tools\adb.exe'
 $emu = Join-Path $Sdk 'emulator\emulator.exe'
 $avdm = Join-Path $Sdk 'cmdline-tools\latest\bin\avdmanager.bat'
-if (-not (Test-Path $emu)) { Fail "Emulator not installed in $Sdk." }
+if (-not (Test-Path $emu)) { Fail "Emulator not installed in $Sdk. Run:  demo.bat setup" }
 if (-not $env:JAVA_HOME) {
     $jdk = Get-ChildItem 'C:\Program Files\Eclipse Adoptium' -Directory -Filter 'jdk-17*' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
@@ -130,7 +131,7 @@ if ($avdList -notmatch [regex]::Escape($Name)) {
     $img = 'system-images;android-34;google_apis_playstore;x86_64'
     'no' | & $avdm create avd -n $Name -k $img -d pixel_6 --force | Out-Null
     if ($LASTEXITCODE -ne 0) { Fail 'avdmanager could not create the phone. Is the system image installed?' }
-    $cfg = Join-Path $env:USERPROFILE ".android\avd\$Name.avd\config.ini"
+    $cfg = Join-Path (Get-AvdHome) "$Name.avd\config.ini"
     if (Test-Path $cfg) {
         $set = @{ 'hw.ramSize' = '3072'; 'disk.dataPartition.size' = '8G'; 'hw.keyboard' = 'yes'; 'hw.gpu.mode' = 'auto'; 'showDeviceFrame' = 'yes' }
         $text = Get-Content $cfg
@@ -151,11 +152,13 @@ if (Get-Device) {
         Warn 'Hardware acceleration may be unavailable, so the phone could be very slow or fail to start.'
         Info 'Turn on "Windows Hypervisor Platform": Windows Features > tick it > restart. See docs/EMULATOR-DEMO.md.'
     }
-    $args = @('-avd', $Name, '-no-boot-anim', '-netdelay', 'none', '-netspeed', 'full', '-dns-server', '8.8.8.8', '-gpu', $Gpu)
-    if ($ColdBoot) { $args += '-no-snapshot-load' }
-    if ($Wipe) { $args += '-wipe-data'; Warn 'Wiping the phone: WhatsApp will need to be set up again.' }
+    $coldMark = Join-Path (Get-AvdHome) "$Name.avd\needs-cold-boot"     # left by setup after copying the phone here
+    if (Test-Path $coldMark) { $ColdBoot = $true }
+    $emuArgs = @('-avd', $Name, '-no-boot-anim', '-netdelay', 'none', '-netspeed', 'full', '-dns-server', '8.8.8.8', '-gpu', $Gpu)
+    if ($ColdBoot) { $emuArgs += '-no-snapshot-load' }
+    if ($Wipe) { $emuArgs += '-wipe-data'; Warn 'Wiping the phone: WhatsApp will need to be set up again.' }
     Write-Host "Starting the phone (the window opens; first boot takes a few minutes)..." -ForegroundColor Cyan
-    Start-Process -FilePath $emu -ArgumentList $args -WindowStyle Normal | Out-Null
+    Start-Process -FilePath $emu -ArgumentList $emuArgs -WindowStyle Normal | Out-Null
     if (-not $NoWait) {
         $deadline = (Get-Date).AddMinutes(8)
         $booted = $false
@@ -169,6 +172,7 @@ if (Get-Device) {
         }
         if (-not $booted) { Fail 'The phone did not finish booting in 8 minutes. Open the emulator window to see why.' }
         Ok 'phone is booted'
+        Remove-Item $coldMark -Force -ErrorAction SilentlyContinue
     }
     if (-not $NoFit) { Set-EmulatorWindowFit }
 }
