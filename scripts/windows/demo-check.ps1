@@ -14,7 +14,8 @@
 param([string]$Phone)
 
 $ErrorActionPreference = 'Continue'
-$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+. (Join-Path $PSScriptRoot 'common.ps1')
+Update-SessionPath
 Set-Location $Root
 
 $script:problems = 0
@@ -23,23 +24,11 @@ function Bad($t)  { Write-Host "  FIX   $t" -ForegroundColor Red; $script:proble
 function Note($t) { Write-Host "  NOTE  $t" -ForegroundColor Yellow }
 function Head($t) { Write-Host ""; Write-Host $t -ForegroundColor Cyan }
 
-function Get-EnvValue([string]$Name) {
-    $f = Join-Path $Root '.env'
-    if (-not (Test-Path $f)) { return $null }
-    $l = Get-Content $f | Where-Object { $_ -match "^\s*$Name\s*=" } | Select-Object -First 1
-    if (-not $l) { return $null }
-    return (($l -split '=', 2)[1]).Trim().Trim('"').Trim("'")
-}
 function Test-Url([string]$Url, [int]$T = 5) {
     try { $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec $T -Headers @{ 'ngrok-skip-browser-warning' = '1' } -ErrorAction Stop; return ($r.StatusCode -lt 400) } catch { return $false }
 }
 
 
-function Get-DemoCustomerPhone {
-    $cfg = Join-Path $env:USERPROFILE '.bakeriq-demo.json'
-    if (Test-Path $cfg) { try { return (Get-Content -Raw $cfg | ConvertFrom-Json).customerPhone } catch { } }
-    return $null
-}
 
 Write-Host ""
 Write-Host "BakeriQ live-demo readiness check (sends nothing)" -ForegroundColor White
@@ -111,7 +100,7 @@ if ($public) {
 Note 'The sandbox join expires after 72 hours. If the bot stops replying, send your "join <two-words>" code again to +1 415 523 8886.'
 
 Head 'Phone emulator (only if you demo without a real phone)'
-$adbPath = Join-Path $env:USERPROFILE 'Android\Sdk\platform-tools\adb.exe'
+$adbPath = Join-Path (Get-SdkRoot) 'platform-tools\adb.exe'
 if (-not (Test-Path $adbPath)) { Note 'No Android emulator installed. Fine if you use a real phone.' }
 else {
     $dev = (& $adbPath devices) | Where-Object { $_ -match '^emulator-\d+\s+device' } | Select-Object -First 1
