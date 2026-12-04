@@ -4,12 +4,13 @@
 
 .DESCRIPTION
   1. Makes sure Docker Desktop is running (starts it if needed).
-  2. Runs `docker compose up -d` for the full stack (db, redis, api, worker, both frontends).
+  2. Loads packed Docker images if this PC has none, then runs `docker compose up -d` for the full stack.
   3. Waits until the API, dashboard and customer app answer.
-  4. Makes sure Ollama is running and the model from .env is installed (free-text orders need it).
-  5. Starts the ngrok tunnel (endpoint "bakeriq-api" from your ngrok.yml) in its own window.
-  6. Checks the public URL works and matches PUBLIC_BASE_URL in .env.
-  7. Prints the Twilio sandbox steps and copies the webhook URL to the clipboard.
+  4. On an EMPTY database only: restores the packed copy, or creates the tables and sample data.
+  5. Makes sure Ollama is running and the model from .env is installed (free-text orders need it).
+  6. Starts the ngrok tunnel (endpoint "bakeriq-api") in its own window.
+  7. Checks the public URL works and matches PUBLIC_BASE_URL in .env.
+  8. Prints the Twilio sandbox steps and copies the webhook URL to the clipboard.
 
   Safe to run again: anything already running is reused. Your data is never reset.
 
@@ -37,11 +38,14 @@ param(
     [string]$Endpoint = 'bakeriq-api'
 )
 
-$ErrorActionPreference = 'Stop'
-$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+# 'Continue': Windows PowerShell 5.1 would otherwise abort on the progress text docker writes to stderr.
+# Every step below checks its own result.
+$ErrorActionPreference = 'Continue'
+. (Join-Path $PSScriptRoot 'common.ps1')
+Update-SessionPath
 Set-Location $Root
 
-function Step($n, $text) { Write-Host ""; Write-Host "[$n/7] $text" -ForegroundColor Cyan }
+function Step($n, $text) { Write-Host ""; Write-Host "[$n/8] $text" -ForegroundColor Cyan }
 function Ok($text)   { Write-Host "  OK    $text" -ForegroundColor Green }
 function Warn($text) { Write-Host "  WARN  $text" -ForegroundColor Yellow }
 function Info($text) { Write-Host "        $text" -ForegroundColor Gray }
@@ -69,14 +73,6 @@ function Wait-Url([string]$Url, [string]$Label, [int]$TimeoutSec = 90) {
     return $false
 }
 
-function Get-EnvValue([string]$Name) {
-    $file = Join-Path $Root '.env'
-    if (-not (Test-Path $file)) { return $null }
-    $line = Get-Content $file | Where-Object { $_ -match "^\s*$Name\s*=" } | Select-Object -First 1
-    if (-not $line) { return $null }
-    return (($line -split '=', 2)[1]).Trim().Trim('"').Trim("'")
-}
-
 function Get-NgrokUrl {
     try {
         $t = Invoke-RestMethod -Uri 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 3 -ErrorAction Stop
@@ -92,31 +88,39 @@ Write-Host "Project: $Root" -ForegroundColor DarkGray
 
 # ---------------------------------------------------------------- 1 preflight
 Step 1 'Checking prerequisites'
-if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Fail 'Docker is not installed or not on PATH. Install Docker Desktop first.' }
-if (-not (Get-Command ngrok  -ErrorAction SilentlyContinue)) { Fail 'ngrok is not installed or not on PATH. Install it from https://ngrok.com/download' }
-if (-not (Test-Path (Join-Path $Root '.env'))) { Fail "No .env file in $Root. Copy .env.example to .env and fill it in." }
+if (-not (Get-DockerExe)) { Fail 'Docker is not installed. Run:  demo.bat setup' }
+$ngrok = Get-NgrokExe
+if (-not $ngrok) { Fail 'ngrok is not installed. Run:  demo.bat setup' }
+$ngrokCfg = Get-NgrokConfig
+if (-not $ngrokCfg) { Fail "No ngrok config with the '$Endpoint' endpoint. Run:  demo.bat setup" }
+if (-not (Test-Path (Join-Path $Root '.env'))) { Fail "No .env file in $Root. Copy the whole project folder from your own laptop." }
 Ok 'docker, ngrok and .env found'
 
-& docker info *> $null
-if ($LASTEXITCODE -ne 0) {
+if (-not (Test-DockerRunning)) {
     Warn 'Docker is not running. Starting Docker Desktop...'
     $dd = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
     if (-not (Test-Path $dd)) { Fail 'Docker Desktop is not running and was not found at the default path. Start it manually and run this again.' }
     Start-Process $dd
-    $deadline = (Get-Date).AddSeconds(180)
+    $deadline = (Get-Date).AddSeconds(300)
     $ready = $false
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 4
-        & docker info *> $null
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        if (Test-DockerRunning) { $ready = $true; break }
         Write-Host '  ...waiting for Docker to start' -ForegroundColor DarkGray
     }
-    if (-not $ready) { Fail 'Docker Desktop did not become ready within 3 minutes.' }
+    if (-not $ready) { Fail 'Docker Desktop did not become ready within 5 minutes. If its window asks you to accept terms, update WSL or restart the PC, do that, then run demo.bat again.' }
 }
 Ok 'Docker engine is running'
 
 # ---------------------------------------------------------------- 2 compose up
 Step 2 'Starting the stack (docker compose up)'
+$packedImages = Join-Path $Portable 'images\bakeriq-images.tar'
+if ((Test-Path $packedImages) -and -not $Rebuild -and (Invoke-Quiet { docker image inspect bakeriq-api bakeriq-worker bakeriq-frontend bakeriq-frontend-customer }) -ne 0) {
+    Write-Host '  ...loading the packed Docker images (a few minutes, first time only)' -ForegroundColor DarkGray
+    & docker load -i $packedImages
+    if ($LASTEXITCODE -ne 0) { Warn 'Could not load the packed images; Docker will build them instead (needs internet).' }
+    else { Ok 'packed images loaded'; Add-Restored 'images' }
+}
 $composeArgs = @('compose', 'up', '-d')
 if ($Rebuild) { $composeArgs += '--build' }
 & docker @composeArgs
@@ -125,13 +129,40 @@ Ok 'containers started'
 
 # ---------------------------------------------------------------- 3 wait
 Step 3 'Waiting for the services to answer'
-$apiUp  = Wait-Url 'http://localhost:8000/docs'        'API'
+$apiUp  = Wait-Url 'http://localhost:8000/docs'        'API' 180
 $dashUp = Wait-Url 'http://localhost:5173/app/'        'Owner dashboard'
 $custUp = Wait-Url 'http://localhost:8000/web/'        'Customer web app (through the API proxy)'
 if (-not $apiUp) { Fail 'The API did not start. Run "docker compose logs api" to see why.' }
 
-# ---------------------------------------------------------------- 4 ollama
-Step 4 'Checking Ollama (reads free-text WhatsApp orders)'
+# ---------------------------------------------------------------- 4 database
+Step 4 'Checking the database'
+$dbUser = Get-EnvValue 'POSTGRES_USER'; $dbName = Get-EnvValue 'POSTGRES_DB'
+$hasTables = "$(& docker compose exec -T db psql -U $dbUser -d $dbName -tAc "select to_regclass('public.alembic_version') is not null")".Trim()
+if ($hasTables -eq 't') {
+    Ok 'database already set up (left as it is)'
+} elseif ($hasTables -ne 'f') {
+    Fail 'Could not read the database. Run "docker compose logs db" to see why.'
+} else {
+    $dump = Join-Path $Portable 'db\bakeriq.sql'
+    if (Test-Path $dump) {
+        Write-Host '  ...empty database: restoring the packed copy' -ForegroundColor DarkGray
+        & docker compose cp $dump db:/tmp/bakeriq.sql
+        if ($LASTEXITCODE -ne 0) { Fail 'Could not copy the database into the container.' }
+        & docker compose exec -T db psql -U $dbUser -d $dbName -q -v ON_ERROR_STOP=1 --single-transaction -o /dev/null -f /tmp/bakeriq.sql
+        if ($LASTEXITCODE -ne 0) { Fail 'Restoring the database copy failed (nothing was written).' }
+    }
+    & docker compose exec -T api alembic upgrade head
+    if ($LASTEXITCODE -ne 0) { Fail 'Creating the database tables failed. Run "docker compose logs api".' }
+    if (-not (Test-Path $dump)) {
+        Write-Host '  ...empty database: adding the sample products, customers and owner login' -ForegroundColor DarkGray
+        & docker compose exec -T api python -m scripts.seed_phase_2
+        if ($LASTEXITCODE -ne 0) { Fail 'Adding the sample data failed.' }
+    }
+    Ok 'database ready'
+}
+
+# ---------------------------------------------------------------- 5 ollama
+Step 5 'Checking Ollama (reads free-text WhatsApp orders)'
 $model = Get-EnvValue 'OLLAMA_MODEL'
 if (-not $model) { $model = 'llama3.2:3b' }
 $ollamaUp = Test-Url 'http://localhost:11434/api/tags'
@@ -149,14 +180,14 @@ if ($ollamaUp) {
     Info "Install from https://ollama.com and run:  ollama pull $model"
 }
 
-# ---------------------------------------------------------------- 5 ngrok
-Step 5 "Starting the ngrok tunnel ($Endpoint)"
+# ---------------------------------------------------------------- 6 ngrok
+Step 6 "Starting the ngrok tunnel ($Endpoint)"
 $publicUrl = Get-NgrokUrl
 if ($publicUrl) {
     Ok "ngrok is already running: $publicUrl"
 } else {
     $log = Join-Path $env:TEMP 'bakeriq-ngrok.log'
-    Start-Process -FilePath 'ngrok' -ArgumentList @('start', $Endpoint, '--log', 'stdout') `
+    Start-Process -FilePath $ngrok -ArgumentList @('start', $Endpoint, '--config', "`"$ngrokCfg`"", '--log', 'stdout') `
         -WindowStyle Minimized -RedirectStandardOutput $log -RedirectStandardError (Join-Path $env:TEMP 'bakeriq-ngrok.err') | Out-Null
     $deadline = (Get-Date).AddSeconds(40)
     while ((Get-Date) -lt $deadline -and -not $publicUrl) {
@@ -166,13 +197,14 @@ if ($publicUrl) {
     if (-not $publicUrl) {
         $detail = ''
         if (Test-Path $log) { $detail = (Get-Content $log -Tail 5) -join "`n" }
+        if ($detail -match 'ERR_NGROK_(108|334)') { Fail "Your ngrok tunnel is already running somewhere else (usually your own laptop). Run 'demo.bat stop' there, then run demo.bat here again.`n$detail" }
         Fail "ngrok did not start a tunnel. Check your authtoken ('ngrok config check') and that endpoint '$Endpoint' exists in ngrok.yml.`n$detail"
     }
     Ok "tunnel is up: $publicUrl"
 }
 
-# ---------------------------------------------------------------- 6 verify
-Step 6 'Checking the public URL'
+# ---------------------------------------------------------------- 7 verify
+Step 7 'Checking the public URL'
 if (Test-Url "$publicUrl/docs" 10) { Ok 'The public URL reaches the API' }
 else { Warn "$publicUrl/docs did not answer. Twilio will not be able to reach the bot." }
 
@@ -188,8 +220,8 @@ if ($envBase -and ($envBase.TrimEnd('/') -ne $publicUrl.TrimEnd('/'))) {
 $webhook = "$($publicUrl.TrimEnd('/'))/api/v1/webhooks/twilio"
 try { Set-Clipboard -Value $webhook } catch { }
 
-# ---------------------------------------------------------------- 7 summary
-Step 7 'Ready'
+# ---------------------------------------------------------------- 8 summary
+Step 8 'Ready'
 Write-Host ""
 Write-Host "  Owner dashboard : http://localhost:5173/app/        (owner login is in the README, dev seed only)" -ForegroundColor White
 Write-Host "  Same, public    : $publicUrl/app/" -ForegroundColor White
