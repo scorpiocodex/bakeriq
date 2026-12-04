@@ -22,6 +22,10 @@ The setup: the **emulator** is the customer, **your main phone** is the owner, t
 5. Keep your phone nearby for the owner alert, or plan to approve from the dashboard instead.
 6. If you sent a test message, run `demo.bat reset` again so the audience sees onboarding from scratch.
 
+## If you must use their PC
+
+Run `demo.bat pack` the night before and follow `OTHER-PC.md`. It needs preparation time on their PC.
+
 ## During the interview
 
 - Slides first (about 3 minutes): slides 2 to 8 (what, the need, the purpose, how it works, the Twilio and WhatsApp choices).

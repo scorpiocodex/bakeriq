@@ -14,22 +14,11 @@
 [CmdletBinding()]
 param([string]$Phone)
 
-$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+. (Join-Path $PSScriptRoot 'common.ps1')
+Update-SessionPath
 Set-Location $Root
 
-function Get-EnvValue([string]$Name) {
-    $f = Join-Path $Root '.env'
-    if (-not (Test-Path $f)) { return $null }
-    $l = Get-Content $f | Where-Object { $_ -match "^\s*$Name\s*=" } | Select-Object -First 1
-    if (-not $l) { return $null }
-    return (($l -split '=', 2)[1]).Trim().Trim('"').Trim("'")
-}
 
-function Get-DemoCustomerPhone {
-    $cfg = Join-Path $env:USERPROFILE '.bakeriq-demo.json'
-    if (Test-Path $cfg) { try { return (Get-Content -Raw $cfg | ConvertFrom-Json).customerPhone } catch { } }
-    return $null
-}
 if (-not $Phone) { $Phone = Get-DemoCustomerPhone }
 if (-not $Phone) { $Phone = Get-EnvValue 'OWNER_WHATSAPP_PHONE' }
 if (-not $Phone) { Write-Host 'No phone. Run: demo.bat reset -Phone +91XXXXXXXXXX' -ForegroundColor Red; exit 1 }
