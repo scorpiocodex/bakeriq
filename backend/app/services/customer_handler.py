@@ -28,6 +28,8 @@ the order-confirmation card now carries Invoice in place of Menu.
 """
 
 from collections import defaultdict
+from datetime import timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,6 +42,9 @@ from app.services import conversation_state as conv_state
 from app.services import token_service
 from app.services.reply import Reply
 from app.services.template_replies import cart_link_reply, invoice_link_reply, nav_reply
+
+# Same zone as the Celery schedule in app/core/celery_app.py.
+BAKERY_TZ = ZoneInfo("Asia/Kolkata")
 
 # === Keyword sets ===
 # Keep these as frozenset for O(1) lookup. Lowercased on the way in;
@@ -323,9 +328,13 @@ def _build_order_status(db: Session, customer: Customer) -> list[Reply]:
         return [Reply.text(MSG_NO_ORDERS), nav_reply()]
 
     emoji, label = STATUS_DISPLAY[latest.status]
+    # created_at is stored in UTC; show the customer the bakery's local time.
+    created = latest.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
     text = MSG_ORDER_STATUS_TEMPLATE.format(
         short_id=str(latest.id)[:8],
-        placed=latest.created_at.strftime("%I:%M %p, %d %b"),
+        placed=created.astimezone(BAKERY_TZ).strftime("%I:%M %p, %d %b"),
         status_emoji=emoji,
         status_label=label,
         footer=STATUS_FOOTER[latest.status],
