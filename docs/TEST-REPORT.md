@@ -41,8 +41,8 @@ The deck's screenshot and the video scene were refreshed.
 
 ## Not built, and wording that over-promises
 
-- Push status updates to the buyer are not built. The cart-confirmation page and card say "We'll send updates as your order progresses",
-  and the status reply says "You'll get a message when it's ready". Only on-demand status (the "Order status" button) works.
+- The only status update pushed to the buyer is "your order is ready". The cart-confirmation page and card say "We'll send
+  updates as your order progresses"; for every other status the buyer has to ask (the "Order status" button).
 - The bot does not issue "edit cart" links (the page exists but is unreachable from WhatsApp).
 
 ## Not tested
