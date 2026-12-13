@@ -20,6 +20,8 @@
 param([switch]$CheckOnly, [switch]$DryRun, [switch]$Yes, [switch]$NoEmulator, [switch]$Quiet, [string[]]$Simulate = @())
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 redraws a progress bar for every chunk, which turns a one-minute download into hours
+$ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'common.ps1')
 Update-SessionPath
 Set-Location $Root
@@ -212,8 +214,10 @@ try {
             if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
             $sm = Join-Path $sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
             (1..40 | ForEach-Object { 'y' }) | & $sm "--sdk_root=$sdk" --licenses | Out-Null
-            & $sm "--sdk_root=$sdk" 'platform-tools' 'emulator' $Image
-            if ($LASTEXITCODE -ne 0) { Fail 'sdkmanager could not download the emulator.' }
+            # the quotes are part of the argument: newer sdkmanager.bat splits an unquoted name at its semicolons
+            & $sm "--sdk_root=$sdk" 'platform-tools' 'emulator' "`"$Image`""
+            # it also exits 0 after "Package ... not found", so look for the image itself
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $sdk "$ImageDir\system.img"))) { Fail 'sdkmanager could not download the emulator.' }
         }
         if ($sdkIsNew) { Add-Restored 'sdk' }
         Ok "Android SDK ready in $sdk"
