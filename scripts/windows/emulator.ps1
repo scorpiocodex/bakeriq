@@ -110,11 +110,15 @@ Write-Host "BakeriQ phone emulator" -ForegroundColor White
 
 if ($FitOnly) { Set-EmulatorWindowFit; exit 0 }
 
-if ($Reconnect) {
-    if (-not (Get-Device)) { Fail 'The phone is not running.' }
+function Reset-PhoneNetwork {
     & $adb shell cmd connectivity airplane-mode enable | Out-Null
     Start-Sleep -Seconds 4
     & $adb shell cmd connectivity airplane-mode disable | Out-Null
+}
+
+if ($Reconnect) {
+    if (-not (Get-Device)) { Fail 'The phone is not running.' }
+    Reset-PhoneNetwork
     Ok 'reconnecting: give WhatsApp about 30 seconds'
     exit 0
 }
@@ -173,6 +177,10 @@ if (Get-Device) {
         if (-not $booted) { Fail 'The phone did not finish booting in 8 minutes. Open the emulator window to see why.' }
         Ok 'phone is booted'
         Remove-Item $coldMark -Force -ErrorAction SilentlyContinue
+        # A phone resumed from its saved state keeps dead connections, and WhatsApp can take minutes to notice
+        # (messages sit on a clock icon). Dropping the network briefly makes it reconnect now.
+        Reset-PhoneNetwork
+        Ok 'phone network refreshed'
     }
     if (-not $NoFit) { Set-EmulatorWindowFit }
 }

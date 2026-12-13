@@ -13,7 +13,7 @@ These tests run against the real test Postgres. They do NOT hit Twilio
 webhook layer dispatches separately.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from app.core.config import settings
@@ -289,6 +289,17 @@ class TestOrderStatus:
         # Status received → "Received" in label
         assert "Received" in body
         assert_template_reply(replies[1], settings.CONTENT_SID_NAV)
+
+    def test_placed_time_is_shown_in_india_time(
+        self, db_session, customer_with_order
+    ):
+        cust, order = customer_with_order
+        order.created_at = datetime(2026, 1, 1, 20, 0, tzinfo=timezone.utc)
+        db_session.commit()
+
+        replies = handle_customer_message(db_session, cust, "order status")
+
+        assert "Placed: 01:30 AM, 02 Jan" in replies[0].body
 
 
 # ============================================================
