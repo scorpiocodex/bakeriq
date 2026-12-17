@@ -77,8 +77,13 @@ fi
 echo
 status_running "Checking template URL alignment"
 
+# Keep the check output private until the diagnostics have been printed.
+check_dir=$(mktemp -d) || die "Could not create a temporary directory for the ngrok check"
+trap 'rm -rf -- "$check_dir"' EXIT
+check_output="$check_dir/ngrok-check.out"
+
 set +e
-bash "$SCRIPT_DIR/ngrok-check.sh" > /tmp/ngrok-check.out 2>&1
+bash "$SCRIPT_DIR/ngrok-check.sh" > "$check_output" 2>&1
 check_status=$?
 set -e
 
@@ -102,7 +107,7 @@ case $check_status in
     ;;
   *)
     status_fail "ngrok-check failed (exit $check_status)"
-    sed 's/^/    /' /tmp/ngrok-check.out
+    sed 's/^/    /' "$check_output"
     exit 1
     ;;
 esac
@@ -112,7 +117,7 @@ echo
 echo "  ${C_GREEN}${C_BOLD}Stack ready.${C_RESET}"
 status_info "Frontend:        http://localhost:5173"
 status_info "API docs:        http://localhost:8000/docs"
-status_info "ngrok webhook:   $(grep -oE 'https://[^"]+\.ngrok-free\.dev' /tmp/ngrok-check.out | head -1)"
+status_info "ngrok webhook:   $(grep -oE 'https://[^"]+\.ngrok-free\.dev' "$check_output" | head -1)"
 echo
 status_info "Optional smoke test:  ${C_BOLD}make whatsapp-smoke${C_RESET}"
 echo
