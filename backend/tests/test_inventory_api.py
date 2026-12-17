@@ -132,6 +132,22 @@ class TestStockOnOrder:
         db_session.refresh(stocked)
         assert stocked.stock_quantity == 17
 
+    def test_placement_and_cancellation_keep_both_stock_deltas(
+        self, db_session, customer, stocked
+    ):
+        order = _place(db_session, customer, [(stocked, 3)])
+        db_session.refresh(stocked)
+        assert stocked.stock_quantity == 17
+
+        # The placement session keeps its loaded product while a separate
+        # request cancels the first order and commits its restoration.
+        with Session(db_session.get_bind(), autoflush=False) as other_session:
+            order_service.change_status(other_session, order.id, OrderStatus.cancelled)
+
+        _place(db_session, customer, [(stocked, 16)])
+        assert stocked.stock_quantity == 4
+        assert inventory_service.is_low_stock(stocked)
+
     def test_cancelling_restores(self, db_session, customer, stocked):
         order = _place(db_session, customer, [(stocked, 3)])
         db_session.refresh(stocked)

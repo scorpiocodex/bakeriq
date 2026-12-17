@@ -29,10 +29,11 @@ Cancelling an order restores what it held.
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.order import Order, OrderItem, OrderStatus
@@ -159,21 +160,28 @@ def apply_order_items(db: Session, items: list[OrderItem], *, direction: int) ->
     if direction not in (-1, 1):
         raise ValueError("direction must be -1 or 1")
 
+    deltas: dict[UUID, int] = defaultdict(int)
     for item in items:
-        if item.product_id is None:
-            continue  # product hard-deleted; snapshot survives, stock doesn't
-
-        product = db.get(Product, item.product_id)
-        if product is None or not product.is_stockable:
-            continue
-        if product.stock_quantity is None:
-            # Stockable but never counted. Starting from an assumed zero
-            # would invent a number the owner never entered.
-            continue
-
-        product.stock_quantity += direction * item.quantity
+        if item.product_id is not None:
+            deltas[item.product_id] += direction * item.quantity
 
     db.flush()
+    for product_id, delta in sorted(deltas.items()):
+        # Use the current row for both tracking eligibility and arithmetic.
+        # A product cached earlier in the order transaction may be stale.
+        db.execute(
+            update(Product)
+            .where(
+                Product.id == product_id,
+                Product.is_stockable.is_(True),
+                Product.stock_quantity.is_not(None),
+            )
+            .values(stock_quantity=Product.stock_quantity + delta)
+            .execution_options(synchronize_session=False)
+        )
+        cached = db.identity_map.get(db.identity_key(Product, product_id))
+        if cached is not None:
+            db.expire(cached, ["stock_quantity", "updated_at"])
 
 
 def deduct_for_order(db: Session, order: Order) -> None:
