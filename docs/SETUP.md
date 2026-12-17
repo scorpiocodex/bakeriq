@@ -58,6 +58,16 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
 Paste the output as the value.
 
+**`POSTGRES_PASSWORD`** — generate a separate password for this database:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Paste it into `.env` as `POSTGRES_PASSWORD` before running Compose.
+
+If you initialized a database with the old example password, rotate the existing PostgreSQL role password first (use `\password` in an authorized `psql` session). Updating `.env` alone does not change a password in an existing database volume. Update `.env` with the new password, then run `docker compose up -d --force-recreate db api worker` to apply the new environment.
+
 **`TWILIO_ACCOUNT_SID`** and **`TWILIO_AUTH_TOKEN`** — from the [Twilio Console home page](https://console.twilio.com). Both appear in the "Account Info" panel.
 
 **`TWILIO_WHATSAPP_FROM`** — the default `whatsapp:+14155238886` is Twilio's shared sandbox sender and is correct for most people. Only change this if you've upgraded to a dedicated WhatsApp Business number.

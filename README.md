@@ -28,7 +28,7 @@ The system is single-tenant by design (one bakery, one owner, one chef) and Indi
 
 ## Quick start
 
-Prerequisites: Docker Desktop or Docker Engine + Docker Compose, Git, Python 3.11+ (for the secret-key one-liner only).
+Prerequisites: Docker Desktop or Docker Engine + Docker Compose, Git, Python 3.11+ (for generating secrets).
 
 ```bash
 # Clone and enter
@@ -40,6 +40,9 @@ cp .env.example .env
 
 # Generate a JWT signing secret and paste it into .env as SECRET_KEY
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+
+# Generate a separate database password and paste it into .env as POSTGRES_PASSWORD
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
 # Bring the stack up
 docker compose up -d
