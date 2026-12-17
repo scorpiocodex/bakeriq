@@ -9,6 +9,7 @@ from app.core.deps import get_current_active_superuser, get_current_user
 from app.core.security import (
     create_access_token,
     get_password_hash,
+    has_legacy_seeded_owner_password,
     verify_password,
 )
 from app.models import User
@@ -56,7 +57,11 @@ def login(
     db: Session = Depends(get_db),
 ) -> Token:
     user = db.query(User).filter(User.email == form_data.username).first()
-    if user is None or not verify_password(form_data.password, user.password_hash):
+    if (
+        user is None
+        or not verify_password(form_data.password, user.password_hash)
+        or has_legacy_seeded_owner_password(user.email, user.password_hash)
+    ):
         # IMPORTANT: same error for "no such user" and "wrong password" —
         # don't let attackers enumerate accounts.
         raise HTTPException(
