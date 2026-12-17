@@ -72,14 +72,14 @@ class CartPlacePayload(BaseModel):
 
 
 def _resolve_token_or_404(db: Session, token: str):
-    """Validate the token; raise 404 if invalid/expired/consumed.
+    """Require a valid cart token; raise 404 for invalid or wrong-kind tokens.
 
     404 (not 401/403) deliberately — we don't want to leak whether a
-    token ever existed. A consumed token, an expired token, and a
-    typo'd token all look identical to the caller.
+    token ever existed. Expired, consumed, unknown and wrong-kind
+    tokens all look identical to the caller.
     """
     row = token_service.validate_token(db, token)
-    if row is None:
+    if row is None or row.kind not in {"new", "reorder", "edit"}:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="This link has expired or is no longer valid. "
