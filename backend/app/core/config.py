@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import List
+from urllib.parse import quote
 
 from pydantic import Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -91,7 +92,7 @@ class Settings(BaseSettings):
     POSTGRES_TEST_HOST: str = "db_test"
     POSTGRES_TEST_PORT: int = 5432
     POSTGRES_TEST_USER: str = "bakeriq_test"
-    POSTGRES_TEST_PASSWORD: str = "bakeriq_test_password"
+    POSTGRES_TEST_PASSWORD: str | None = None
     POSTGRES_TEST_DB: str = "bakeriq_test"
 
     # === Business details ===
@@ -124,8 +125,11 @@ class Settings(BaseSettings):
     @computed_field
     @property
     def TEST_DATABASE_URL(self) -> str:
+        if not self.POSTGRES_TEST_PASSWORD:
+            raise ValueError("Set POSTGRES_TEST_PASSWORD to connect to the test database")
+        password = quote(self.POSTGRES_TEST_PASSWORD, safe="")
         return (
-            f"postgresql+psycopg2://{self.POSTGRES_TEST_USER}:{self.POSTGRES_TEST_PASSWORD}"
+            f"postgresql+psycopg2://{self.POSTGRES_TEST_USER}:{password}"
             f"@{self.POSTGRES_TEST_HOST}:{self.POSTGRES_TEST_PORT}/{self.POSTGRES_TEST_DB}"
         )
 

@@ -41,6 +41,9 @@ cp .env.example .env
 # Generate a JWT signing secret and paste it into .env as SECRET_KEY
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
+# Generate a separate password and paste it into .env as POSTGRES_TEST_PASSWORD
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+
 # Bring the stack up
 docker compose up -d
 

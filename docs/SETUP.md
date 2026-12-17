@@ -58,6 +58,10 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
 Paste the output as the value.
 
+**`POSTGRES_TEST_PASSWORD`** — generate a separate password with
+`python3 -c "import secrets; print(secrets.token_urlsafe(32))"` and paste it into
+`.env`. For an existing stack, see [test database password rotation](DEVELOPMENT.md#test-database-password-rotation).
+
 **`TWILIO_ACCOUNT_SID`** and **`TWILIO_AUTH_TOKEN`** — from the [Twilio Console home page](https://console.twilio.com). Both appear in the "Account Info" panel.
 
 **`TWILIO_WHATSAPP_FROM`** — the default `whatsapp:+14155238886` is Twilio's shared sandbox sender and is correct for most people. Only change this if you've upgraded to a dedicated WhatsApp Business number.

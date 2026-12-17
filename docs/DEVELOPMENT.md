@@ -54,7 +54,7 @@ make test         # Full backend suite, verbose
 make test-fast    # Same suite, stop at the first failure (-x)
 ```
 
-Tests run inside the api container against the `db_test` database on port 5433. Your dev data on port 5432 is untouched. **418 tests, all passing** (run in the Docker stack on 23 November 2026, about 85 seconds). There is no coverage tooling configured.
+Tests run inside the api container against `db_test:5432`. Host tools can connect at `127.0.0.1:5433`. Your dev data on port 5432 is untouched. **418 tests, all passing** (run in the Docker stack on 23 November 2026, about 85 seconds). There is no coverage tooling configured.
 
 To run a single test or module:
 
@@ -66,6 +66,21 @@ pytest -k "snapshot"
 ```
 
 Tables are truncated between tests by the fixture in `conftest.py`. You should never need to manually wipe the test DB.
+
+### Test database password rotation
+
+Set a new `POSTGRES_TEST_PASSWORD` in the root `.env`. PostgreSQL uses this
+value only when it initializes an empty data directory. If your existing
+`db_test` data is disposable, recreate just its container and anonymous volume:
+
+```bash
+docker compose up -d --wait --force-recreate --renew-anon-volumes db_test
+docker compose up -d api
+```
+
+This discards existing test data. To keep it, rotate the `bakeriq_test` role
+password in the existing database to match `.env`, then run
+`docker compose up -d db_test api` to apply the new settings.
 
 ### Tests and real WhatsApp messages
 
