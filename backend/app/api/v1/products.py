@@ -26,7 +26,8 @@ from app.services import product_service
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-router = APIRouter(prefix="/products", tags=["products"])
+# Limit catalog JSON before FastAPI buffers it or runs auth dependencies.
+router = APIRouter(prefix="/products", tags=["products"], max_body_size=64 * 1024)
 
 
 @router.get("", response_model=ProductListResponse)
