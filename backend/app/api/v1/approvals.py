@@ -129,7 +129,11 @@ def approve_registration(
     )
 
 
-@router.post("/{registration_id}/reject", response_model=RejectResponse)
+@router.post(
+    "/{registration_id}/reject",
+    response_model=RejectResponse,
+    max_body_size=8 * 1024,  # 500 characters can take 6 KB when JSON-escaped.
+)
 def reject_registration(
     registration_id: UUID,
     payload: RejectRequest,
