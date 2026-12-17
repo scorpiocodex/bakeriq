@@ -17,11 +17,13 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.customer import Customer
 from app.models.pending_registration import PendingRegistration
+from app.schemas.customer import CustomerAddress
 
 STATUS_AWAITING = "awaiting_approval"
 STATUS_APPROVED = "approved"
@@ -119,16 +121,27 @@ def approve(db: Session, reg: PendingRegistration) -> Customer:
             "Registration is incomplete; name must be provided before approval."
         )
 
+    # Older pending rows may predate required address validation.
+    try:
+        address = CustomerAddress(
+            address_line_1=(reg.address_line_1 or "").strip(),
+            address_line_2=reg.address_line_2,
+            city=(reg.city or "").strip(),
+            state=(reg.state or "").strip(),
+            pincode=reg.pincode,
+        ).model_dump()
+    except ValidationError as exc:
+        raise ValueError(
+            "Registration must have a complete, valid address before approval."
+        ) from exc
+
     existing = db.scalar(select(Customer).where(Customer.primary_phone == reg.phone))
 
     if existing is not None:
         customer = existing
         customer.name = reg.name
-        customer.address_line_1 = reg.address_line_1
-        customer.address_line_2 = reg.address_line_2
-        customer.city = reg.city
-        customer.state = reg.state
-        customer.pincode = reg.pincode
+        for field, value in address.items():
+            setattr(customer, field, value)
         customer.whatsapp_enabled = True
         customer.is_active = True
     else:
@@ -136,13 +149,9 @@ def approve(db: Session, reg: PendingRegistration) -> Customer:
             name=reg.name,
             primary_phone=reg.phone,
             whatsapp_enabled=True,
-            address_line_1=reg.address_line_1,
-            address_line_2=reg.address_line_2,
-            city=reg.city,
-            state=reg.state,
-            pincode=reg.pincode,
             notes="Auto-registered via WhatsApp webform",
             is_active=True,
+            **address,
         )
         db.add(customer)
 

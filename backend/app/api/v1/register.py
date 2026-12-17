@@ -26,7 +26,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -72,6 +72,11 @@ class RegistrationSubmission(BaseModel):
     city: str = Field(..., min_length=1, max_length=100)
     state: str = Field(..., min_length=1, max_length=100)
     pincode: str = Field(..., pattern=r"^\d{6}$")
+
+    @field_validator("address_line_1", "city", "state", mode="before")
+    @classmethod
+    def strip_required_address(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
 
 class RegistrationSubmissionResponse(BaseModel):
