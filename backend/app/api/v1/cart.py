@@ -20,10 +20,12 @@ The 'cart' response shape includes:
     but the server's authoritative total is included on load)
 """
 
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -40,6 +42,8 @@ from app.services import (
     whatsapp_sender,
 )
 from app.services.conversation_log import get_or_create_conversation
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/cart", tags=["cart"])
 
@@ -71,14 +75,14 @@ class CartPlacePayload(BaseModel):
 # === Helpers ===
 
 
-def _resolve_token_or_404(db: Session, token: str):
+def _resolve_token_or_404(db: Session, token: str, *, for_update: bool = False):
     """Validate the token; raise 404 if invalid/expired/consumed.
 
     404 (not 401/403) deliberately — we don't want to leak whether a
     token ever existed. A consumed token, an expired token, and a
     typo'd token all look identical to the caller.
     """
-    row = token_service.validate_token(db, token)
+    row = token_service.validate_token(db, token, for_update=for_update)
     if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -305,12 +309,13 @@ def place_order(
       2. Reject empty carts (would be a no-op order)
       3. Create the Order via the existing order_service (is_draft=False;
          this is a real order, manual-style)
-      4. Consume the token
-      5. Clear the Redis cart
+      4. Commit the order, stock changes, and token consumption together
+      5. Clear the Redis cart (best-effort)
       6. Send the WhatsApp confirmation (best-effort; doesn't block the
          response if Twilio fails)
     """
-    row = _resolve_token_or_404(db, token)
+    # Hold the token lock until placement and consumption are committed.
+    row = _resolve_token_or_404(db, token, for_update=True)
     customer = row.customer
 
     items = _build_items_with_pricing(
@@ -334,15 +339,15 @@ def place_order(
             for item in items
         ],
     )
-    order = order_service.create_order(db, order_payload)
-
-    # Lock the token
+    order = order_service.create_order(db, order_payload, commit=False)
     token_service.consume_token(db, row)
-
-    # Clear Redis
-    cart_cache.delete_cart(token)
-
     db.commit()
+
+    try:
+        cart_cache.delete_cart(token)
+    except RedisError:
+        # Postgres has already invalidated the token. Redis will expire the cart.
+        logger.warning("Could not clear the Redis cart after order placement")
 
     # Send confirmation. Best-effort — if Twilio is down, the order is
     # still real and the customer sees the success state in the web app.
