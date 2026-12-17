@@ -120,3 +120,15 @@ def test_me_with_valid_token(client, alice):
     r = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 200
     assert r.json()["email"] == USER_PAYLOAD["email"]
+
+
+def test_login_requires_the_entire_unicode_password(client, superuser_headers):
+    password = "é" * 71 + "a"
+    r = client.post(
+        "/api/v1/auth/register",
+        json={**USER_PAYLOAD, "password": password},
+        headers=superuser_headers,
+    )
+    assert r.status_code == 201
+    assert _login(client, USER_PAYLOAD["email"], password).status_code == 200
+    assert _login(client, USER_PAYLOAD["email"], "é" * 71 + "b").status_code == 401

@@ -215,7 +215,23 @@ Visit `http://localhost:5173` and log in with:
 
 That account exists only because `make reset-db` seeded it (the seed refuses to run unless `ENVIRONMENT` is a development value). On a database you haven't seeded, create the first account with `docker compose exec -it api python -m scripts.create_owner --email you@example.com --name "Your Name"`; it asks for a password and makes a superuser. Only a superuser can create further accounts (`POST /api/v1/auth/register`).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8d45e841424bcc8419e4204ec36a2d8dc87bda0b49ef44a6ef74700af62979cb -->
+
 You should see the dashboard with today's overview cards and seeded orders.
+
+### Reset dashboard passwords after upgrading from bcrypt
+
+Rebuild the backend image for the new password hashing dependency. Existing bcrypt passwords cannot be used to sign in after the upgrade: the old hashes do not record whether part of the password was discarded. Plan the cutover so an operator with backend shell and database access can set a fresh password for the owner and each affected dashboard account:
+
+```bash
+docker compose exec -it api python -m scripts.create_owner --email user@example.com --reset-password
+```
+
+The command prompts for a new password and changes only that account's password. It keeps the account's role and active status. Run it from the upgraded backend image; older images cannot verify the new hashes. Already issued dashboard access tokens are unaffected by a password reset.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 

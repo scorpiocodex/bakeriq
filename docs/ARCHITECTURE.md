@@ -130,7 +130,7 @@ One trap worth knowing: `CustomerBase` requires `address_line_1`, `city`, `state
 - `config.py` — Pydantic Settings reading from `.env`
 - `database.py` — SQLAlchemy engine, session factory, `get_db` dependency
 - `deps.py` — FastAPI dependencies including `get_current_user`
-- `security.py` — password hashing (bcrypt), JWT encoding/decoding
+- `security.py` — password hashing (Argon2id), JWT encoding/decoding
 - `twilio_client.py` — Twilio SDK client + webhook signature verification
 - `ollama_client.py` — Ollama client
 - `redis_client.py` — Redis connection

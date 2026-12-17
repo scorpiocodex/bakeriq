@@ -1,4 +1,4 @@
-"""Create the first dashboard account (a superuser) without the seed data.
+"""Create a dashboard owner or reset an existing dashboard password.
 
 Run as: python -m scripts.create_owner --email you@example.com --name "Your Name"
 (from inside the api container, with /app as cwd; add -it to docker compose
@@ -59,6 +59,18 @@ def create_owner(
     return user
 
 
+def reset_password(db: Session, *, email: str, password: str) -> User | None:
+    """Replace only the password of an existing dashboard account."""
+    data = UserCreate(email=email, password=password)
+    user = db.query(User).filter(User.email == data.email).first()
+    if user is None:
+        return None
+    user.password_hash = get_password_hash(data.password)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 def _read_password() -> str:
     from_env = os.environ.get("BAKERIQ_OWNER_PASSWORD")
     if from_env:
@@ -75,18 +87,36 @@ def _read_password() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Create the first BakeriQ superuser.")
+    parser = argparse.ArgumentParser(
+        description="Create the first BakeriQ superuser or reset a dashboard password."
+    )
     parser.add_argument("--email", required=True)
     parser.add_argument("--name", default=None, help="full name shown in the dashboard")
+    parser.add_argument(
+        "--reset-password",
+        action="store_true",
+        help="reset an existing dashboard password",
+    )
     args = parser.parse_args(argv)
+    if args.reset_password and args.name is not None:
+        parser.error("--name cannot be used with --reset-password")
 
     password = _read_password()
 
     db = SessionLocal()
     try:
-        user = create_owner(
-            db, email=args.email, full_name=args.name, password=password
-        )
+        if args.reset_password:
+            user = reset_password(db, email=args.email, password=password)
+            if user is None:
+                print(
+                    "No dashboard account with that email; nothing changed.",
+                    file=sys.stderr,
+                )
+                return 1
+        else:
+            user = create_owner(
+                db, email=args.email, full_name=args.name, password=password
+            )
     except OwnerExistsError:
         print(
             f"A user with email {args.email} already exists; nothing changed.",
@@ -99,7 +129,10 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         db.close()
 
-    print(f"Created superuser {user.email}")
+    if args.reset_password:
+        print(f"Reset password for {user.email}")
+    else:
+        print(f"Created superuser {user.email}")
     return 0
 
 

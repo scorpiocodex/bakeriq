@@ -17,7 +17,6 @@ class UserCreate(UserBase):
     """Used on POST /register — adds password."""
 
     password: str = Field(min_length=8, max_length=72)
-    # bcrypt has a 72-byte input limit. Document the cap explicitly.
 
 
 class UserOut(UserBase):

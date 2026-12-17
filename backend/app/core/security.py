@@ -3,35 +3,31 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import bcrypt
 import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
 from jwt import PyJWTError
 
 from app.core.config import settings
 
-# bcrypt has a hard 72-byte input limit. We truncate at the byte level
-# (not character level) because UTF-8 multibyte characters — emoji,
-# non-Latin scripts — count as their byte length, not character count.
-# A password of 72 emoji is 288 bytes and would otherwise raise.
-_BCRYPT_MAX_BYTES = 72
+# OWASP's Argon2id baseline. Hash the entire UTF-8 password.
+_PASSWORD_HASHER = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
 
 
 def get_password_hash(password: str) -> str:
     """One-way hash with a fresh salt. Returns the encoded string."""
-    password_bytes = password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
-    salt = bcrypt.gensalt()
-    hashed = bcrypt.hashpw(password_bytes, salt)
-    return hashed.decode("utf-8")
+    return _PASSWORD_HASHER.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Constant-time comparison via bcrypt.checkpw."""
-    plain_bytes = plain_password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
-    hashed_bytes = hashed_password.encode("utf-8")
+    """Verify a full password with Argon2id."""
+    # Legacy bcrypt hashes cannot tell us whether part of the password was
+    # discarded. Require an operator reset instead of trusting those hashes.
+    if not hashed_password.startswith("$argon2id$"):
+        return False
     try:
-        return bcrypt.checkpw(plain_bytes, hashed_bytes)
-    except ValueError:
-        # Malformed hash in the database — treat as auth failure, don't crash.
+        return _PASSWORD_HASHER.verify(hashed_password, plain_password)
+    except (InvalidHashError, VerificationError, UnicodeError):
         return False
 
 
