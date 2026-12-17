@@ -35,6 +35,17 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
+SEEDED_OWNER_EMAIL = "owner@bakeriq.com"
+# Retained only to reject credentials from old databases and restored dumps.
+LEGACY_SEEDED_OWNER_PASSWORD = "bakeriqowner"
+
+
+def has_legacy_seeded_owner_password(email: str, password_hash: str) -> bool:
+    return email == SEEDED_OWNER_EMAIL and verify_password(
+        LEGACY_SEEDED_OWNER_PASSWORD, password_hash
+    )
+
+
 def create_access_token(
     subject: str | Any,
     expires_delta: timedelta | None = None,
