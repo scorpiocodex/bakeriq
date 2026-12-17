@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from typing import List
+from urllib.parse import quote
 
-from pydantic import Field, computed_field
+from pydantic import Field, SecretStr, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,12 +36,13 @@ class Settings(BaseSettings):
     # Redis
     REDIS_HOST: str = "redis"
     REDIS_PORT: int = 6379
+    REDIS_PASSWORD: SecretStr = SecretStr("")
 
     # Celery uses Redis as both broker and result backend. Separate DB
     # numbers from the main Redis cache (DB 0) so a celery flush doesn't
     # nuke conversation state. DB 1 = broker, DB 2 = results.
-    CELERY_BROKER_URL: str = "redis://redis:6379/1"
-    CELERY_RESULT_BACKEND: str = "redis://redis:6379/2"
+    CELERY_BROKER_URL: str | None = None
+    CELERY_RESULT_BACKEND: str | None = None
 
     # Ollama runs natively on the host, reached via the Docker bridge
     # gateway IP from inside containers. See .env for full reasoning.
@@ -116,10 +118,14 @@ class Settings(BaseSettings):
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 
-    @computed_field
+    def redis_url(self, db: int) -> str:
+        password = self.REDIS_PASSWORD.get_secret_value()
+        auth = f":{quote(password, safe='')}@" if password else ""
+        return f"redis://{auth}{self.REDIS_HOST}:{self.REDIS_PORT}/{db}"
+
     @property
     def REDIS_URL(self) -> str:
-        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"
+        return self.redis_url(0)
 
     @computed_field
     @property

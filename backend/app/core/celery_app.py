@@ -32,8 +32,8 @@ def make_celery() -> Celery:
     """Build the Celery app. Called once at module imports"""
     app = Celery(
         "bakeriq",
-        broker=settings.CELERY_BROKER_URL,
-        backend=settings.CELERY_RESULT_BACKEND,
+        broker=settings.CELERY_BROKER_URL or settings.redis_url(1),
+        backend=settings.CELERY_RESULT_BACKEND or settings.redis_url(2),
         include=["app.tasks.llm"],
     )
 

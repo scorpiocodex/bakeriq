@@ -30,6 +30,10 @@ The system is single-tenant by design (one bakery, one owner, one chef) and Indi
 
 Prerequisites: Docker Desktop or Docker Engine + Docker Compose, Git, Python 3.11+ (for the secret-key one-liner only).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8f262d55d912b5a16431442361f816373a568aa0a7037ba4b9d6b0613a5687bb -->
+
 ```bash
 # Clone and enter
 git clone https://github.com/scorpiocodex/bakeriq.git
@@ -38,7 +42,7 @@ cd bakeriq
 # Set up environment file
 cp .env.example .env
 
-# Generate a JWT signing secret and paste it into .env as SECRET_KEY
+# Run this twice and paste separate values into .env as SECRET_KEY and REDIS_PASSWORD
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
 # Bring the stack up
@@ -47,6 +51,8 @@ docker compose up -d
 # Reset and seed the database (first time only, or any time you want fresh data)
 make reset-db
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Then open:
 

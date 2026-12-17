@@ -59,6 +59,8 @@ Result-dict status values (post-hardening):
     Twilio. Customer is in silence; only an alert can help here.
   - "customer_not_found" — customer was deleted between webhook and
     worker pickup; task no-ops gracefully.
+  - "recipient_mismatch" — the task does not match the customer's active
+    WhatsApp conversation; task no-ops.
 """
 
 from __future__ import annotations
@@ -77,6 +79,7 @@ from sqlalchemy import select
 
 from app.core.celery_app import celery_app
 from app.core.database import SessionLocal
+from app.models.conversation import Conversation
 from app.models.customer import Customer
 from app.services import whatsapp_sender
 from app.services.llm_cart_handoff_service import handoff_to_web
@@ -225,6 +228,24 @@ def parse_and_send(
             logger.error(f"parse_and_send: customer {customer_id} not found")
             return {"status": "customer_not_found"}
 
+        # The signed webhook identifies active customers by primary_phone.
+        # Recheck that relationship here before parsing or issuing a token.
+        conversation = db.get(Conversation, conversation_uuid)
+        recipient = customer.primary_phone
+        if (
+            not customer.is_active
+            or conversation is None
+            or conversation.customer_id != customer.id
+            or conversation.phone != recipient
+            or phone != recipient
+        ):
+            logger.warning(
+                "parse_and_send: recipient mismatch for customer %s and conversation %s",
+                customer_uuid,
+                conversation_uuid,
+            )
+            return {"status": "recipient_mismatch"}
+
         # 1. Parse. This is the step that raises RETRY_EXCEPTIONS when
         # Ollama is unreachable; Celery's autoretry catches them above
         # this stack frame.
@@ -267,7 +288,7 @@ def parse_and_send(
         sids = whatsapp_sender.send_replies(
             db,
             conversation_id=conversation_uuid,
-            to_phone=phone,
+            to_phone=recipient,
             replies=replies,
         )
 
@@ -309,7 +330,7 @@ def parse_and_send(
         db.rollback()  # release any locks held by the outer session
         return _send_service_degraded_fallback(
             conversation_uuid=conversation_uuid,
-            phone=phone,
+            phone=recipient,
         )
 
     except Exception:

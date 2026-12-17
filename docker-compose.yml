@@ -21,10 +21,13 @@ services:
     image: redis:7-alpine
     container_name: bakeriq-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    networks:
+      - redis
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ['CMD-SHELL', 'test "$$(redis-cli ping)" = PONG']
       interval: 5s
       timeout: 3s
       retries: 5
@@ -39,6 +42,11 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    networks:
+      - default
+      - redis
     volumes:
       - ./backend:/app
     ports:
@@ -62,6 +70,11 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    networks:
+      - default
+      - redis
     volumes:
       - ./backend:/app
     depends_on:
@@ -127,6 +140,8 @@ volumes:
   db_data:
 
 networks:
+  redis:
+    internal: true
   default:
     name: bakeriq
     driver: bridge

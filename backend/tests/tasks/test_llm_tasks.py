@@ -22,10 +22,8 @@ Coverage (post Substep 5 — list[Reply] shape):
                        templates.
   Side effects (2): outbound is sent to the correct phone; matched
                     branch leaves a populated cart in Redis.
-  Customer missing (1): graceful no-op if the customer was deleted between
-                        webhook and worker pickup.
-
-Total: 8 tests.
+  Authorization: no side effects when the task, customer, and conversation
+                 disagree or are no longer valid.
 """
 
 from decimal import Decimal
@@ -194,6 +192,7 @@ def test_handoff_branch_when_matched(
     assert result["matched"] == 1
     assert result["dropped"] == 0
 
+    assert _get_sent_phone(mock_send_replies) == customer.primary_phone
     replies = _get_sent_replies(mock_send_replies)
     assert len(replies) == 2
 
@@ -294,29 +293,48 @@ def test_no_match_branch_when_both_empty(
 # ============================================================
 
 
-@patch("app.tasks.llm.whatsapp_sender.send_replies")
-@patch("app.services.llm_parser_service.get_client")
-def test_send_to_phone_matches_arg(
-    mock_get_client,
-    mock_send_replies,
-    db_session,
-    customer,
-    conversation,
-    stub_products,
+@pytest.mark.parametrize(
+    "mismatch",
+    ["task_phone", "conversation_customer", "conversation_phone", "missing_conversation", "inactive_customer"],
+)
+def test_recipient_mismatch_stops_before_handoff(
+    mismatch, db_session, customer, conversation, monkeypatch,
 ):
-    """Outbound goes to the `phone` arg, not customer.primary_phone (which
-    could differ if the inbound came from a secondary number)."""
-    mock_get_client.return_value = _mock_ollama_returning('{"items": []}')
-    mock_send_replies.return_value = ["SM_text", "SM_template"]
+    phone = PHONE
+    conversation_id = conversation.id
+    if mismatch == "task_phone":
+        phone = "+919999000000"
+    elif mismatch == "conversation_customer":
+        other = Customer(name="Other Customer", primary_phone="+919999000000")
+        db_session.add(other)
+        db_session.flush()
+        conversation.customer_id = other.id
+    elif mismatch == "conversation_phone":
+        conversation.phone = "+919999000000"
+    elif mismatch == "missing_conversation":
+        db_session.delete(conversation)
+    elif mismatch == "inactive_customer":
+        customer.is_active = False
+    db_session.commit()
 
-    parse_and_send.run(
+    parse = MagicMock()
+    handoff = MagicMock()
+    send = MagicMock()
+    monkeypatch.setattr("app.tasks.llm.parse_message", parse)
+    monkeypatch.setattr("app.tasks.llm.handoff_to_web", handoff)
+    monkeypatch.setattr("app.tasks.llm.whatsapp_sender.send_replies", send)
+
+    result = parse_and_send.run(
         customer_id=str(customer.id),
-        conversation_id=str(conversation.id),
-        phone="+919999000000",  # different from customer.primary_phone
-        body="hello",
+        conversation_id=str(conversation_id),
+        phone=phone,
+        body="i want 2 veg puff",
     )
 
-    assert _get_sent_phone(mock_send_replies) == "+919999000000"
+    assert result == {"status": "recipient_mismatch"}
+    parse.assert_not_called()
+    handoff.assert_not_called()
+    send.assert_not_called()
 
 
 @patch("app.tasks.llm.whatsapp_sender.send_replies")

@@ -27,6 +27,7 @@ def get_redis() -> Redis:
         _redis = Redis(
             host=settings.REDIS_HOST,
             port=settings.REDIS_PORT,
+            password=settings.REDIS_PASSWORD.get_secret_value() or None,
             db=0,
             decode_responses=True
         )

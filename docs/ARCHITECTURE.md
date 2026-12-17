@@ -44,7 +44,13 @@ BakeriQ has two front ends, one API, and an async worker:
 
 **Why the API proxies both front ends.** Twilio needs one public URL, and ngrok's free tier gives one tunnel. Routing `/web` and `/app` through FastAPI means a single hostname reaches the API, the customer app, and the dashboard. Each Vite config declares a matching `base` so paths forward verbatim — stripping the prefix instead would break asset URLs. The API therefore serves three prefixes: `/api`, `/web`, `/app`. A production deployment would put a web server such as nginx in front of the built bundles to do the same routing; that is not built — the `nginx/` folder is an empty placeholder (see [`ROADMAP.md`](ROADMAP.md)).
 
-**Redis** carries three things on separate databases: Celery's broker (DB 1), Celery's result backend (DB 2), and the in-progress cart cache (DB 0). Separate DBs so flushing the queue can't wipe cart state.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5bef690bba6c68205afc8fff6b7c764a5c489ccb557df131c50ae0bea7a91b27 -->
+
+**Redis** carries three things on separate databases: Celery's broker (DB 1), Celery's result backend (DB 2), and the in-progress cart cache (DB 0). Separate DBs so flushing the queue can't wipe cart state. In Compose, Redis requires a password, has no published host port, and shares a private network with the API and worker.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **Ollama** runs natively on the host rather than in a container — the model is ~2 GB and would need re-pulling on every rebuild. How containers reach it depends on the platform. On Linux it is the Docker bridge gateway (`172.17.0.1:11434`), which requires `OLLAMA_HOST=0.0.0.0` on the host and a UFW rule if the firewall is up. On Docker Desktop for Windows (tested) the bridge address is refused and `host.docker.internal:11434` works, with Ollama left on its default loopback binding. See [`SETUP.md`](SETUP.md).
 

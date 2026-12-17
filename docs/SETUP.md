@@ -56,7 +56,17 @@ Now edit `.env`. Most values work out of the box; these need your own:
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ce35de5fa8f85529a7d2c4e04076d16eda2c73cdf35d9298146b6387a0fa6fb6 -->
+
 Paste the output as the value.
+
+**`REDIS_PASSWORD`** — required for Docker Compose. Run the same command again to generate a separate value and store it in the root `.env`. Redis is reachable on a private Compose network shared with the API and worker; it has no published host port.
+
+When upgrading an existing checkout, remove the old default `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND` lines from `.env` so the app builds authenticated URLs. Keep explicit overrides for separately managed Redis servers only if those URLs already authenticate. Then recreate Redis, the API, and the worker with `docker compose up -d --force-recreate redis api worker`.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **`TWILIO_ACCOUNT_SID`** and **`TWILIO_AUTH_TOKEN`** — from the [Twilio Console home page](https://console.twilio.com). Both appear in the "Account Info" panel.
 
