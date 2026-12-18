@@ -30,7 +30,7 @@ The system is single-tenant by design (one bakery, one owner, one chef) and Indi
 **Messaging and LLM:** Twilio WhatsApp (Python SDK 9.3, Content Templates for tappable buttons) · Ollama running `llama3.2:3b` on the host
 **Frontends (two):** React 18 · Vite 6 · TailwindCSS 3 · TanStack Query v5 · react-router-dom v6 · axios · lucide-react — an owner dashboard (`frontend/`) and a token-authenticated customer web app (`frontend-customer/`)
 **Infrastructure:** Docker Compose orchestrating db / db_test / redis / api / worker / frontend / frontend-customer; ngrok tunnel for Twilio's webhook in development
-**Testing:** pytest — 482 backend tests, all passing (run on 19 December 2026)
+**Testing:** pytest — 496 backend tests, all passing (run on 19 December 2026)
 
 ## Quick start
 
@@ -116,6 +116,7 @@ As of the latest commit on `main`:
 - **WhatsApp bot** — Twilio webhook with signature verification; keyword and button fast paths (menu, order status, reorder last, new order); an LLM safety valve (Celery + Ollama) for free-text orders; interactive buttons through nine Twilio Content Templates
 - **Customer web app** — token-authenticated pages for a new order, a reorder, registration and invoices (an edit-cart page also exists, but the bot doesn't issue edit links). A customer can place the order or save the cart and continue later
 - **Registration and approval** — an unrecognised number registers through a web form; the owner is notified on WhatsApp and approves or rejects from the dashboard on their phone; an approved customer is told they can start ordering
+- **Order and stock messages** — the owner gets a WhatsApp alert when a customer places an order or a product runs low; the customer is told when an order is being prepared, is ready, is on its way or is cancelled
 - **Inventory (simplified Phase 5)** — optional stock counts for sealed, packaged goods with a low-stock threshold; stock is deducted when an order is placed and restored when it is cancelled or deleted; customers see a low-stock flag while ordering; the owner gets a stock page and a derived daily prep list for made-to-order items
 - **Billing (simplified Phase 6)** — an owner billing summary, per-customer billing pages and invoices, and a customer-facing invoice page that a customer can open from WhatsApp
 - **Responsive UI** — works at desktop sizes and as a sidebar drawer on mobile
@@ -123,7 +124,7 @@ As of the latest commit on `main`:
 What's **not** built:
 
 - **Raw materials, recipes and stock movements** — the originally planned Phase 5 design. Inventory tracks stock on the product itself instead (see [ADR-24](docs/DECISIONS.md))
-- **Order notifications** — owner alerts for new, cancelled or edited orders, status updates to customers for steps other than *ready*, and a notification-preferences screen. Only registration, approval and order-ready notifications exist
+- **Some notifications** — owner alerts when an order is edited or cancelled, and a notification-preferences screen
 - **Background scheduler** — no scheduled jobs
 - **Receipts as PDF, and CSV exports** — invoices are viewed on screen
 - **Editable business details** — the bakery name, address and contact on invoices come from `.env`; the Settings page only manages categories

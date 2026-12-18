@@ -175,7 +175,7 @@ def owner_registration_notification_reply(name: str, phone: str) -> Reply:
     Buttons: [Open dashboard] → dashboard URL
     """
     sid = settings.CONTENT_SID_OWNER_NOTIFICATION
-    dashboard_url = settings.PUBLIC_BASE_URL.rstrip("/") + "/approvals"
+    dashboard_url = settings.PUBLIC_BASE_URL.rstrip("/") + "/app/approvals"
     if sid is None:
         # Text fallback if template not bootstrapped
         return Reply.text(

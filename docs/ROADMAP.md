@@ -1,6 +1,6 @@
 # Roadmap
 
-What shipped, what was built differently than planned, and what was left unbuilt. Last updated 19 December 2026. The code described here is `main`: the internship work (last commit 23 July 2026) plus the later fixes and the order-ready notification. See [Known issues](#known-issues).
+What shipped, what was built differently than planned, and what was left unbuilt. Last updated 19 December 2026. The code described here is `main`: the internship work (last commit 23 July 2026) plus the later fixes and notifications. See [Known issues](#known-issues).
 
 ## Completion summary
 
@@ -18,7 +18,7 @@ Not everything on the original plan was built, and two phases were built differe
 | UI polish pass | ✓ Complete | Formatters, brand mark, status icons, contrast |
 | 3 — WhatsApp + LLM parser | ✓ Complete | The conversational ordering channel |
 | 3.5 — Mobile owner approval | ✓ Complete | Owner approves new customer registrations from their phone |
-| 4 — Notifications | Partly built | Registration, approval and order-ready notifications |
+| 4 — Notifications | Partly built | Customer progress messages and owner alerts; no preferences screen |
 | 5 — Inventory | Built, simplified | Stock counts on products, stock deduction, prep list — not the raw-materials design |
 | 6 — Billing | Built, simplified | Owner billing views and invoices, customer invoice link on WhatsApp — no PDF or CSV |
 | Testing & deployment | Partly built | CI for tests and builds; no end-to-end tests or deployment configuration |
@@ -124,13 +124,13 @@ Verified end to end from a real phone: registration form → owner card → tap 
 
 - **Owner notification of new registrations** — the Phase 3.5 `bakeriq_owner_notification` card.
 - **Customer notification on approval** — when the owner approves a registration, the customer receives a `bakeriq_approved` Content Template ("you're approved") with New order and Menu buttons. Best-effort: a Twilio failure never blocks the approval.
-- **Order ready** — marking an order *ready* sends the customer a WhatsApp message (added December 2026). Best-effort, like the approval message.
-- **Low-stock visibility** — shown to customers in the menu and to the owner on the Inventory page (see Phase 5). There is no WhatsApp alert to the owner.
+- **Order progress** — the customer is messaged when an order moves to *preparing*, *ready* or *delivering*, or is *cancelled* (added December 2026). A step back sends nothing.
+- **Owner alerts** — a new order placed by a customer, and a product reaching its low-stock threshold (added December 2026). These and the progress messages are free-form text, so WhatsApp delivers them only within 24 hours of the recipient's last message.
+- **Low-stock visibility** — shown to customers in the menu and to the owner on the Inventory page (see Phase 5). The owner is also messaged when a product reaches its threshold (see above).
 
 **Not built** — the code has no trace of these:
 
-- Owner alerts when an order is placed, cancelled or edited
-- Status updates to customers for *preparing*, *delivering* or *cancelled*
+- Owner alerts when an order is cancelled or edited
 - A notification-preferences screen
 - A background scheduler (nothing runs on a schedule)
 
@@ -149,7 +149,7 @@ Built and shipped:
 - **Low-stock warning to customers.** The customer app flags low-stock items while a customer builds a cart. It warns; it never blocks the order — the owner decides.
 - **API.** `GET /inventory/stock`, `GET /inventory/prep`, `PATCH /inventory/stock/{product_id}`, `PATCH /inventory/settings/{product_id}`.
 
-**Not built:** `raw_materials`, `recipes` and `stock_movements` tables; a purchase/consumption audit trail; WhatsApp low-stock alerts to the owner.
+**Not built:** `raw_materials`, `recipes` and `stock_movements` tables; a purchase/consumption audit trail.
 
 ## Phase 6 — Billing ✓ *(built, simplified)*
 
@@ -197,8 +197,7 @@ Found while verifying this documentation against the code on 23 November 2026. M
 
 - **`make dev-up` still can't repair a stale template URL.** `ngrok-check` compares the live tunnel with `PUBLIC_BASE_URL` in `.env` (never with Twilio), and `templates-refresh` runs the bootstrap, which skips templates that already exist. A real fix would have to read each template's URL from Twilio and then delete and recreate templates on the live account, which wasn't attempted. A static ngrok domain avoids the problem; otherwise follow [The ngrok hostname problem](DEVELOPMENT.md#the-ngrok-hostname-problem). Read from the scripts, not exercised against a live Twilio account.
 - **Superuser gates only account creation.** Every active account can use every dashboard endpoint, so any account is effectively staff-level. There is no role model beyond that.
-- **Lint and format tooling isn't enforced.** The tools are installed and configured in the devcontainer, but there is no CI, pre-commit hook or `lint` script, and the existing code doesn't pass them (262 ruff findings, 10 files black would reformat, isort flags more than half). Enforcing them means a one-off formatting pass first; see [DEVELOPMENT.md](DEVELOPMENT.md#code-style).
-- **No owner low-stock alert exists.** Low stock is shown on the dashboard and to the customer while ordering, but nothing messages the owner.
+- **Lint and format tooling isn't enforced.** The tools are installed and configured in the devcontainer, but CI does not run them, there is no pre-commit hook or `lint` script, and the existing code doesn't pass them (262 ruff findings, 10 files black would reformat, isort flags more than half). Enforcing them means a one-off formatting pass first; see [DEVELOPMENT.md](DEVELOPMENT.md#code-style).
 
 ---
 
@@ -206,7 +205,7 @@ Found while verifying this documentation against the code on 23 November 2026. M
 
 Nothing below is promised; this is the backlog the code points to, in roughly the order it would make sense:
 
-1. **Order notifications** — owner alerts, and customer updates beyond the *ready* message. The Content Template pattern and the "never fail the request on a Twilio error" rule from Phases 3.5 and 4 already cover how.
+1. **Approved message templates** — so order and stock messages arrive more than 24 hours after the recipient last wrote.
 2. **Deployment** — a hosted target and the routing (`/api`, `/web`, `/app`) that the development proxy currently provides.
 3. **Editable bakery details** — the `BusinessDetails` schema is already isolated so its source can move from `.env` to a table without changing the invoice shape.
 4. **PDF receipts and CSV exports.**
