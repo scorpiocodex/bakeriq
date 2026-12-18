@@ -199,7 +199,7 @@ Found while verifying this documentation against the code on 23 November 2026. M
 
 Nothing below is promised; this is the backlog the code points to, in roughly the order it would make sense:
 
-1. **Order notifications** — owner alerts and customer status updates. The Content Template pattern and the "never fail the request on a Twilio error" rule from Phases 3.5 and 4 already cover how.
+1. **Order notifications** — owner alerts, and customer updates beyond the *ready* message. The Content Template pattern and the "never fail the request on a Twilio error" rule from Phases 3.5 and 4 already cover how.
 2. **Deployment and CI** — a hosted target, a CI workflow for the pytest suite, and the routing (`/api`, `/web`, `/app`) that the development proxy currently provides.
 3. **Editable bakery details** — the `BusinessDetails` schema is already isolated so its source can move from `.env` to a table without changing the invoice shape.
 4. **PDF receipts and CSV exports.**

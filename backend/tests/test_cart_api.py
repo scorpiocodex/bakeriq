@@ -129,6 +129,33 @@ def _seed_prior_order(db_session, customer, products, *, status=OrderStatus.rece
     return order
 
 
+# === Token purpose ===
+
+
+@pytest.mark.parametrize(
+    ("method", "suffix"), [("GET", ""), ("POST", ""), ("POST", "/place")]
+)
+def test_cart_rejects_invoice_token(
+    db_session, client, customer, products, method, suffix
+):
+    tok = issue_token(db_session, customer=customer, kind="invoice")
+    db_session.commit()
+
+    path = f"/api/v1/cart/{tok.token}{suffix}"
+    if method == "GET":
+        response = client.get(path)
+    else:
+        payload = {"items": [{"product_id": str(products[0].id), "quantity": 1}]}
+        response = client.post(path, json=payload)
+
+    assert response.status_code == 404
+    assert response.json() == client.get("/api/v1/cart/does-not-exist").json()
+    assert cart_cache.get_cart(tok.token) is None
+    assert db_session.scalar(select(Order).limit(1)) is None
+    db_session.refresh(tok)
+    assert tok.consumed_at is None
+
+
 # === GET /api/v1/cart/<token> ===
 
 
@@ -256,12 +283,13 @@ def test_load_cart_skips_products_no_longer_available(
 # === POST /api/v1/cart/<token> (save) ===
 
 
+@pytest.mark.parametrize("kind", ["new", "reorder", "edit"])
 def test_save_cart_stores_items_and_returns_pricing(
-    db_session, client, customer, products
+    db_session, client, customer, products, kind
 ):
     """Save endpoint accepts items, returns the recomputed cart payload
     with server-side prices and subtotals."""
-    tok = issue_token(db_session, customer=customer, kind="new")
+    tok = issue_token(db_session, customer=customer, kind=kind)
     db_session.commit()
 
     payload = {"items": [{"product_id": str(products[0].id), "quantity": 5}]}

@@ -117,7 +117,7 @@ All JWT-authed.
 | `POST /api/v1/orders` | Create: `{ customer_id, items: [{ product_id, quantity }], order_date?, status?, notes? }`. Lines are snapshotted (name, price, unit) and stock for stockable items is deducted. Returns 201 |
 | `GET /api/v1/orders/{order_id}` | Detail, with the customer summary and full line items |
 | `PUT /api/v1/orders/{order_id}` | Edit `order_date`, `notes` and/or `items`. If `items` is sent, the lines are rebuilt and re-snapshotted, the total recomputed, and stock restored then re-deducted. Status is **not** changed here |
-| `PATCH /api/v1/orders/{order_id}/status` | Move the order: body `{ "status": "received" \| "preparing" \| "ready" \| "delivering" \| "cancelled" }`. Moving into `cancelled` restores stock |
+| `PATCH /api/v1/orders/{order_id}/status` | Move the order: body `{ "status": "received" \| "preparing" \| "ready" \| "delivering" \| "cancelled" }`. Moving into `cancelled` restores stock. Moving into `ready` messages the customer on WhatsApp if they are active and WhatsApp-enabled; a failed send doesn't fail the request |
 | `DELETE /api/v1/orders/{order_id}` | Hard-delete the order and its lines (204). Meant for genuine mistakes such as a test order; prefer cancelling, which keeps the record. Stock the order held is restored first, as on cancel (a cancelled order already restored it, so it isn't restored twice) |
 
 Status rules are in [`ARCHITECTURE.md`](ARCHITECTURE.md#order-status-lifecycle): forward and backward moves along the chain are allowed, `cancelled` is reachable from any state and is terminal.
