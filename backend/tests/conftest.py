@@ -1,5 +1,7 @@
 """Pytest fixtures using a real Postgres test database."""
 
+from unittest.mock import MagicMock
+
 import pytest
 from app.core.config import settings
 from app.core.database import get_db
@@ -87,13 +89,28 @@ def auth_headers(test_user):
 
 
 @pytest.fixture(scope="function", autouse=True)
+def fake_twilio_client(monkeypatch):
+    """No test reaches the real Twilio API, whichever code path sends.
+
+    The container has live credentials, so any send a test forgets to mock
+    (the cart confirmation, for one) used up the sandbox's daily messages.
+    Tests of whatsapp_sender patch the same name and override this.
+    """
+    from app.services import whatsapp_sender
+
+    fake = MagicMock()
+    fake.messages.create.return_value.sid = "SMfake"
+    monkeypatch.setattr(whatsapp_sender, "get_twilio_client", lambda: fake)
+
+
+@pytest.fixture(scope="function", autouse=True)
 def mute_outbound_notifications(monkeypatch):
     """Prevent tests from firing real WhatsApp messages.
 
-    Two triggers so far: submitting the registration form notifies the
-    owner, and approving one notifies the customer. Both call Twilio
-    directly, so without this a full suite run burns sandbox quota and
-    spams two real phones.
+    Three triggers so far: submitting the registration form notifies the
+    owner, approving one notifies the customer, and marking an order ready
+    notifies the customer. All call Twilio directly, so without this a full
+    suite run burns sandbox quota and spams two real phones.
 
     Patched at the module attribute rather than the import site, because
     the callers resolve the function at call time.
@@ -112,4 +129,9 @@ def mute_outbound_notifications(monkeypatch):
         customer_notification_service,
         "notify_approved",
         lambda db, customer: None,
+    )
+    monkeypatch.setattr(
+        customer_notification_service,
+        "notify_order_ready",
+        lambda db, order: None,
     )

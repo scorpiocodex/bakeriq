@@ -45,9 +45,10 @@ Run `demo.bat pack` the night before and follow `OTHER-PC.md`. It needs preparat
 | Laptop is slow | `demo.bat stop`, then `demo.bat -NoEmulator` and demo from the deck and the video. |
 
 Know before they ask (found while testing):
-- The cart page and the confirmation card say "We'll send updates as your order progresses", and the status reply says
-  "You'll get a message when it's ready". Push updates are **not built**: a buyer gets the status when they tap
-  **Order status**. Say it plainly: on-demand status works; automatic status messages are on the roadmap.
+- The buyer gets an automatic WhatsApp message when you press **Mark as Ready**. No other status change sends one
+  (the deck still lists this as planned). For other statuses the buyer taps **Order status**.
+- Change status only on your demo buyer's order. The seeded customers have made-up numbers, so marking theirs ready
+  tries a send that fails.
 - The owner alert goes to your real phone (OWNER_WHATSAPP_PHONE). The buyer gets "you're approved" when you approve.
 - The first link tap in the emulator shows two one-time prompts (WhatsApp's browser notice, ngrok's Visit Site). They were
   already accepted on this emulator, but may reappear after a wipe.
