@@ -2,7 +2,7 @@
 
 For each inbound WhatsApp message:
 
-  1. Parse the form payload (signature already verified by the dependency).
+  1. Receive the form fields verified by the Twilio signature dependency.
   2. Strip the 'whatsapp:' prefix from the From address to get a clean
      phone number we match against the database.
   3. Get or create the Conversation row in Postgres (audit trail anchor).
@@ -26,7 +26,7 @@ response.
 
 import logging
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -49,18 +49,16 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 @router.post(
     "/twilio",
-    dependencies=[Depends(verify_twilio_signature)],
     response_class=Response,
 )
 async def twilio_inbound(
-    request: Request,
+    form: dict[str, str] = Depends(verify_twilio_signature),
     db: Session = Depends(get_db),
 ) -> Response:
     """Main inbound dispatcher for WhatsApp messages."""
-    form = await request.form()
-    body = str(form.get("Body", "")).strip()
-    from_address = str(form.get("From", ""))
-    twilio_sid = str(form.get("MessageSid", "")) or None
+    body = form.get("Body", "").strip()
+    from_address = form.get("From", "")
+    twilio_sid = form.get("MessageSid") or None
 
     # Twilio addresses arrive as "whatsapp:+919..." — strip the prefix
     # so we match against the same format we store in Customer.primary_phone.
