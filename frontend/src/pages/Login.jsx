@@ -29,7 +29,11 @@ export default function Login() {
       // The API returns 401 with detail "Incorrect email or password".
       // We use a single generic message regardless of the exact reason
       // (matches the backend's anti-enumeration policy).
-      setError('Incorrect email or password');
+      setError(
+        err.response?.status === 429
+          ? 'Too many sign-in attempts. Wait 15 minutes, then try again.'
+          : 'Incorrect email or password'
+      );
     } finally {
       setSubmitting(false);
     }
