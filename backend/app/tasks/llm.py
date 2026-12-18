@@ -225,6 +225,16 @@ def parse_and_send(
             logger.error(f"parse_and_send: customer {customer_id} not found")
             return {"status": "customer_not_found"}
 
+        # The reply carries this customer's cart link, so it may only go to
+        # their own number. The webhook identifies customers by that number,
+        # so any other means the queued job is wrong or was altered.
+        if phone != customer.primary_phone:
+            logger.error(
+                "parse_and_send: recipient does not match customer %s, nothing sent",
+                customer_id,
+            )
+            return {"status": "recipient_mismatch"}
+
         # 1. Parse. This is the step that raises RETRY_EXCEPTIONS when
         # Ollama is unreachable; Celery's autoretry catches them above
         # this stack frame.
