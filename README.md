@@ -2,7 +2,7 @@
 
 WhatsApp-first order management platform for local bakeries. Built as a single-tenant internal tool that turns daily customer chatter on WhatsApp into structured orders, prep lists, stock counts and invoices.
 
-> **Status:** Complete. Built during a full-stack internship at Digital Mesh Softech (16 May – 27 July 2026) and finished as a working end-to-end system: customers order on WhatsApp, the owner runs the bakery from a web dashboard. Phases 1–3.5 shipped as planned; inventory (Phase 5) and billing (Phase 6) shipped in a simpler form than first scoped; a few roadmap items were deliberately left unbuilt. See [What's currently working](#whats-currently-working) and [`docs/ROADMAP.md`](docs/ROADMAP.md) for the exact boundary.
+> **Status:** Complete. Built by San Shibu as their own project during a full-stack internship at Digital Mesh Softech (16 May – 27 July 2026) and finished as a working end-to-end system: customers order on WhatsApp, the owner runs the bakery from a web dashboard. Phases 1–3.5 shipped as planned; inventory (Phase 5) and billing (Phase 6) shipped in a simpler form than first scoped; a few roadmap items were deliberately left unbuilt. See [What's currently working](#whats-currently-working) and [`docs/ROADMAP.md`](docs/ROADMAP.md) for the exact boundary.
 
 ## Watch the demo
 
@@ -195,7 +195,7 @@ make whatsapp-smoke    # Send the bakeriq_nav template to SMOKE_TEST_PHONE (requ
 
 BakeriQ is **partly open source and partly all rights reserved.** The source code is released under the [MIT License](LICENSE) so it can be used, studied and adapted; the items listed in [NOTICE.md](NOTICE.md) are **excluded from that grant and remain all rights reserved**.
 
-VERIFY: the list of reserved items in [`NOTICE.md`](NOTICE.md) is a draft for the author to confirm. The project was built during an internship for a client bakery, so ownership of the work should also be checked against the internship terms before relying on this notice.
+San Shibu is the sole author. The company where the internship took place had no part in the project, which uses none of its code, technology or proprietary material.
 
 ## Maintainer
 
