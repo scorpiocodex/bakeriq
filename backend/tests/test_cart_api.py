@@ -18,8 +18,15 @@ from app.models.category import Category
 from app.models.customer import Customer
 from app.models.order import Order, OrderItem, OrderStatus
 from app.models.product import Product
-from app.services import cart_cache
+from app.services import cart_cache, token_service, whatsapp_sender
 from app.services.token_service import consume_token, issue_token
+from redis.exceptions import ConnectionError as RedisConnectionError
+from sqlalchemy import func, select
+
+
+@pytest.fixture(autouse=True)
+def _mute_order_confirmation(monkeypatch):
+    monkeypatch.setattr(whatsapp_sender, "send_reply", lambda *args, **kwargs: None)
 
 
 @pytest.fixture
@@ -120,6 +127,33 @@ def _seed_prior_order(db_session, customer, products, *, status=OrderStatus.rece
     db_session.commit()
     db_session.refresh(order)
     return order
+
+
+# === Token purpose ===
+
+
+@pytest.mark.parametrize(
+    ("method", "suffix"), [("GET", ""), ("POST", ""), ("POST", "/place")]
+)
+def test_cart_rejects_invoice_token(
+    db_session, client, customer, products, method, suffix
+):
+    tok = issue_token(db_session, customer=customer, kind="invoice")
+    db_session.commit()
+
+    path = f"/api/v1/cart/{tok.token}{suffix}"
+    if method == "GET":
+        response = client.get(path)
+    else:
+        payload = {"items": [{"product_id": str(products[0].id), "quantity": 1}]}
+        response = client.post(path, json=payload)
+
+    assert response.status_code == 404
+    assert response.json() == client.get("/api/v1/cart/does-not-exist").json()
+    assert cart_cache.get_cart(tok.token) is None
+    assert db_session.scalar(select(Order).limit(1)) is None
+    db_session.refresh(tok)
+    assert tok.consumed_at is None
 
 
 # === GET /api/v1/cart/<token> ===
@@ -249,12 +283,13 @@ def test_load_cart_skips_products_no_longer_available(
 # === POST /api/v1/cart/<token> (save) ===
 
 
+@pytest.mark.parametrize("kind", ["new", "reorder", "edit"])
 def test_save_cart_stores_items_and_returns_pricing(
-    db_session, client, customer, products
+    db_session, client, customer, products, kind
 ):
     """Save endpoint accepts items, returns the recomputed cart payload
     with server-side prices and subtotals."""
-    tok = issue_token(db_session, customer=customer, kind="new")
+    tok = issue_token(db_session, customer=customer, kind=kind)
     db_session.commit()
 
     payload = {"items": [{"product_id": str(products[0].id), "quantity": 5}]}
@@ -380,3 +415,51 @@ def test_place_order_rejects_expired_token(db_session, client, customer, product
     payload = {"items": [{"product_id": str(products[0].id), "quantity": 1}]}
     resp = client.post(f"/api/v1/cart/{tok.token}/place", json=payload)
     assert resp.status_code == 404
+
+
+def test_place_commits_before_cache_cleanup(
+    db_session, client, customer, products, monkeypatch
+):
+    product = products[0]
+    product.is_stockable = True
+    product.stock_quantity = 10
+    tok = issue_token(db_session, customer=customer, kind="new")
+    db_session.commit()
+    url = f"/api/v1/cart/{tok.token}/place"
+    payload = {"items": [{"product_id": str(product.id), "quantity": 2}]}
+
+    def unavailable_cache(token):
+        raise RedisConnectionError("simulated Redis outage")
+
+    monkeypatch.setattr(cart_cache, "delete_cart", unavailable_cache)
+    assert client.post(url, json=payload).status_code == 200
+    assert client.post(url, json=payload).status_code == 404
+    assert db_session.scalar(select(func.count()).select_from(Order)) == 1
+    db_session.refresh(product)
+    assert product.stock_quantity == 8
+
+
+def test_place_rolls_back_order_and_stock_when_consumption_fails(
+    db_session, client, customer, products, monkeypatch
+):
+    product = products[0]
+    product.is_stockable = True
+    product.stock_quantity = 10
+    tok = issue_token(db_session, customer=customer, kind="new")
+    db_session.commit()
+    token = tok.token
+    payload = {"items": [{"product_id": str(product.id), "quantity": 2}]}
+
+    def fail_consumption(db, row):
+        consume_token(db, row)
+        raise RuntimeError("simulated failure before commit")
+
+    monkeypatch.setattr(token_service, "consume_token", fail_consumption)
+    with pytest.raises(RuntimeError, match="simulated failure before commit"):
+        client.post(f"/api/v1/cart/{token}/place", json=payload)
+
+    # The client fixture owns its session; production get_db closes it.
+    db_session.rollback()
+    assert db_session.scalar(select(func.count()).select_from(Order)) == 0
+    assert product.stock_quantity == 10
+    assert token_service.validate_token(db_session, token) is not None

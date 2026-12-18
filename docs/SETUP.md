@@ -380,11 +380,9 @@ docker compose up -d
 
 ### `make dev-up` says "ngrok started but no tunnel detected after 10s"
 
-Check the log:
-
-```bash
-tail /tmp/ngrok-bakeriq.log
-```
+Run the `tail` command printed on the `ngrok log:` line. After that ngrok
+process has stopped and you no longer need the log, you can delete the private
+temporary directory that contains it.
 
 Common causes: expired ngrok authtoken (re-authenticate per step 3), or your account hit the simultaneous-session cap (kill other ngrok processes with `pkill -f ngrok`).
 

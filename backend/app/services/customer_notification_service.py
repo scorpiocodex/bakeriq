@@ -1,17 +1,21 @@
 """Customer notification service — outbound alerts to customers.
 
-Currently one trigger: the owner approving a registration. The webform
-tells the customer "you'll get a WhatsApp message once the bakery owner
-approves you", and the bot's awaiting-approval reply says "I'll let you
-know as soon as you're approved" — this is what makes both true.
+Two triggers. The owner approving a registration: the webform tells the
+customer "you'll get a WhatsApp message once the bakery owner approves
+you", and the bot's awaiting-approval reply says "I'll let you know as
+soon as you're approved". And an order being marked ready: the "preparing"
+status reply says "You'll get a message when it's ready".
 
 Mirrors owner_notification_service in shape and fail semantics: sync,
-best-effort, never raises. The approval itself is already committed by
-the time we get here, so a Twilio failure must not undo it. The customer
-finds out either way the next time they message the bot, which now
-recognises them.
+best-effort, never raises. The approval or status change is already
+committed by the time we get here, so a Twilio failure must not undo it.
+The customer finds out either way the next time they message the bot.
 
-Rejection deliberately doesn't notify. Neither the form nor the bot
+The ready message is free-form text, which WhatsApp only delivers within
+24 hours of the customer's last message. A bakery taking orders further
+ahead than that would need an approved message template.
+
+No other status change notifies. Rejection deliberately doesn't either. Neither the form nor the bot
 promised a message in that case, and an unprompted "you've been turned
 down" is a worse experience than the polite decline the bot already
 gives if they message again.
@@ -23,11 +27,71 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from app.models.customer import Customer
+from app.models.customer import Customer, PreferredPhone
+from app.models.order import Order
 from app.services import conversation_log, whatsapp_sender
+from app.services.reply import Reply
 from app.services.template_replies import approved_reply
 
 logger = logging.getLogger(__name__)
+
+
+def notify_order_ready(db: Session, order: Order) -> None:
+    """Tell the customer their order is ready.
+
+    Called from the order status endpoint after the change is committed.
+    Skips drafts, inactive customers and customers not on WhatsApp. Never
+    raises — see the module docstring.
+    """
+    order_id = order.id
+    try:
+        customer = order.customer
+        if order.is_draft or not customer.is_active or not customer.whatsapp_enabled:
+            return
+
+        phone = customer.primary_phone
+        if (
+            customer.preferred_channel_phone == PreferredPhone.SECONDARY
+            and customer.secondary_phone
+        ):
+            phone = customer.secondary_phone
+
+        conversation = conversation_log.get_or_create_conversation(
+            db,
+            phone=phone,
+            customer_id=customer.id,
+        )
+
+        first_name = customer.name.split()[0] if customer.name else "there"
+        reply = Reply.text(
+            f"📦 Good news {first_name} — your order #{str(order_id)[:8]} is ready!\n\n"
+            f"Total: ₹{float(order.total_amount):.2f}\n"
+            "Out for delivery very soon. Reply *invoice* for your bill."
+        )
+
+        sids = whatsapp_sender.send_replies(
+            db,
+            conversation_id=conversation.id,
+            to_phone=phone,
+            replies=[reply],
+        )
+
+        if any(sid is None for sid in sids):
+            logger.warning(
+                "notify_order_ready: send returned None SID for order=%s", order_id
+            )
+        else:
+            logger.info("notify_order_ready: sent for order=%s", order_id)
+
+        db.commit()
+    except Exception as e:
+        # Broad except: the status change is already committed and must stand.
+        logger.exception(
+            "notify_order_ready: exception sending for order %s: %s",
+            order_id,
+            e,
+        )
+        db.rollback()
 
 
 def notify_approved(db: Session, customer: Customer) -> None:
