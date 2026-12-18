@@ -173,9 +173,10 @@ def registration_link_reply(token: str, link: str) -> Reply:
 def plain_name(name: str, limit: int = 60) -> str:
     """Make a name someone else typed safe to put in a message to the owner.
 
-    Customers choose their own name, so it could carry extra lines, a fake
-    total or a link. This keeps one line of letters (any script), digits and
-    the punctuation names use, with nothing WhatsApp would make tappable.
+    Customers choose their own name, so it could carry extra lines or a link.
+    This keeps one line of letters (any script), digits and the punctuation
+    names use, with nothing WhatsApp would make tappable. It cannot judge the
+    words, so show the result where it reads as a name.
     """
     text = "".join(
         ch
