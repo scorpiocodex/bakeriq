@@ -243,14 +243,16 @@ def test_names_are_reduced_to_one_plain_line(typed, shown):
     assert plain_name(typed) == shown
 
 
-def test_registration_alert_uses_the_cleaned_name(monkeypatch):
-    monkeypatch.setattr(settings, "CONTENT_SID_OWNER_NOTIFICATION", None)
+@pytest.mark.parametrize("sid", [None, "HX" + "0" * 32])
+def test_registration_alert_shows_the_name_as_a_name(monkeypatch, sid):
+    monkeypatch.setattr(settings, "CONTENT_SID_OWNER_NOTIFICATION", sid)
 
     reply = owner_registration_notification_reply(
-        name="Asha\nhttps://evil.example", phone="+919888700003"
+        name='Paid 5000"\nhttps://evil.example', phone="+919888700003"
     )
 
-    assert "Asha https evil. example — +919888700003" in reply.body
+    shown = reply.body if sid is None else reply.content_variables["1"]
+    assert 'Name: "Paid 5000 https evil. example"' in shown
 
 
 def test_registration_alert_without_a_template_links_to_the_dashboard(monkeypatch):

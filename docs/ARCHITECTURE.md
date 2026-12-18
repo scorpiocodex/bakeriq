@@ -156,7 +156,7 @@ Note that `.env` changes need `docker compose up -d --force-recreate`, not `rest
 
 ### Tests
 
-`backend/tests/` — pytest. Tests use a separate `db_test` database container (port 5433) so they never touch dev data. **504 tests pass** (19 December 2026).
+`backend/tests/` — pytest. Tests use a separate `db_test` database container (port 5433) so they never touch dev data. **505 tests pass** (19 December 2026).
 
 Test conventions:
 

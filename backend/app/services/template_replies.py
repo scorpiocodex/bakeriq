@@ -197,7 +197,9 @@ def owner_registration_notification_reply(name: str, phone: str) -> Reply:
     Body: 'New registration:\\n{{1}} — {{2}}\\n\\nTap to review on the dashboard.'
     Buttons: [Open dashboard] → dashboard URL
     """
-    name = plain_name(name)
+    # Labelled and quoted, so a name cannot read as the alert's own words. Done in
+    # the value itself, so the template on Twilio needs no change.
+    name = f'Name: "{plain_name(name, limit=40)}"'
     sid = settings.CONTENT_SID_OWNER_NOTIFICATION
     dashboard_url = settings.PUBLIC_BASE_URL.rstrip("/") + "/app/approvals"
     if sid is None:
