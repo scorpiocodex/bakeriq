@@ -18,6 +18,19 @@ if (Test-Path $envFile) {
 }
 $env:COMPOSE_PROJECT_NAME = 'bakeriq'    # same container and image names whatever the folder is called
 
+# "localhost" means ::1 first on Windows, so publish there too when this PC can. A PC that cannot
+# use ::1 gets 127.0.0.1 only and still starts. Set BAKERIQ_IPV4_ONLY=1 to force that.
+function Test-Ipv6Loopback {
+    try {
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::IPv6Loopback, 0)
+        $listener.Start(); $listener.Stop(); return $true
+    } catch { return $false }
+}
+$env:COMPOSE_FILE = Join-Path $script:Root 'docker-compose.yml'
+if (-not $env:BAKERIQ_IPV4_ONLY -and (Test-Ipv6Loopback)) {
+    $env:COMPOSE_FILE += ';' + (Join-Path $script:Root 'docker-compose.ipv6.yml')
+}
+
 function Update-SessionPath {
     # Pick up tools installed a moment ago, without losing anything already on this session's PATH.
     $extra = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'),

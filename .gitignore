@@ -48,6 +48,7 @@ htmlcov/
 .pytest_cache/
 .ruff_cache/
 HANDOFF.md
+.gstack/
 
 # Windows demo bundle: keys, logins, phone image (demo.bat pack) and the saved demo number
 portable/

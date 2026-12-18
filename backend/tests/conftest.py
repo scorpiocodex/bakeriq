@@ -89,6 +89,17 @@ def auth_headers(test_user):
 
 
 @pytest.fixture(scope="function", autouse=True)
+def reset_login_attempts():
+    """Failed logins in one test must not throttle the next one."""
+    from app.core.redis_client import get_redis
+    from app.services import login_throttle
+
+    redis = get_redis()
+    for key in redis.scan_iter(f"{login_throttle.KEY_PREFIX}*"):
+        redis.delete(key)
+
+
+@pytest.fixture(scope="function", autouse=True)
 def fake_twilio_client(monkeypatch):
     """No test reaches the real Twilio API, whichever code path sends.
 
