@@ -1,5 +1,7 @@
 """The dev reverse proxy that puts /web and /app behind the api's one public URL."""
 
+import asyncio
+
 import httpx2
 import pytest
 from app.api.v1 import web_proxy
@@ -55,6 +57,72 @@ def test_method_and_body_are_forwarded(proxy, upstream):
     request = upstream.seen[0]
     assert request.method == "POST"
     assert request.content == b"payload-bytes"
+
+
+@pytest.mark.parametrize("path", ["/web", "/web/", "/web/x", "/app", "/app/", "/app/x"])
+def test_oversized_content_length_is_rejected(upstream, monkeypatch, path):
+    monkeypatch.setattr(web_proxy, "MAX_PROXY_BODY_BYTES", 4)
+
+    async def receive():
+        pytest.fail("The proxy read the body despite its oversized Content-Length")
+
+    assert _stream_status(path, receive, headers=[(b"content-length", b"5")]) == 413
+    assert not upstream.seen
+
+
+def _stream_status(path, receive, *, headers=None):
+    # TestClient reads request content into a single ASGI message.
+    # Supply receive events directly to exercise the actual streaming boundary.
+    messages = []
+    if headers is None:
+        headers = [(b"transfer-encoding", b"chunked")]
+
+    async def send(message):
+        messages.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": path,
+        "query_string": b"",
+        "headers": headers,
+    }
+    asyncio.run(app(scope, receive, send))
+    return messages[0]["status"]
+
+
+@pytest.mark.parametrize(("last_chunk", "status"), [(b"34", 200), (b"345", 413)])
+def test_body_limit_counts_chunks_without_content_length(
+    monkeypatch, upstream, last_chunk, status
+):
+    monkeypatch.setattr(web_proxy, "MAX_PROXY_BODY_BYTES", 4)
+    chunks = iter([b"12", last_chunk])
+
+    async def receive():
+        chunk = next(chunks)
+        return {"type": "http.request", "body": chunk, "more_body": chunk == b"12"}
+
+    assert _stream_status("/web/x", receive) == status
+    if status == 200:
+        assert upstream.seen[0].content == b"1234"
+    else:
+        assert not upstream.seen
+
+
+def test_incomplete_body_times_out(monkeypatch, upstream):
+    monkeypatch.setattr(web_proxy, "PROXY_BODY_TIMEOUT_SECONDS", 0.01)
+    chunks = iter([b"12"])
+
+    async def receive():
+        chunk = next(chunks, None)
+        if chunk is None:
+            # Bound the test itself in case the proxy has no deadline.
+            await asyncio.sleep(0.1)
+            return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.request", "body": chunk, "more_body": True}
+
+    assert _stream_status("/app/x", receive) == 408
+    assert not upstream.seen
 
 
 def test_the_incoming_host_header_is_not_forwarded(proxy, upstream):
