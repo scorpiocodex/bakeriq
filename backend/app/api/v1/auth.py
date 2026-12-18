@@ -1,6 +1,6 @@
 """Auth routes: register, login, current-user."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ from app.core.security import (
 from app.models import User
 from app.schemas.token import Token
 from app.schemas.user import UserCreate, UserOut
+from app.services import login_throttle
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -53,9 +54,18 @@ def register(
 
 @router.post("/login", response_model=Token)
 def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ) -> Token:
+    attempts = login_throttle.attempt_key(request, form_data.username)
+    retry_after = login_throttle.register_attempt(attempts)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many sign-in attempts. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
     user = db.query(User).filter(User.email == form_data.username).first()
     if (
         user is None
@@ -69,6 +79,7 @@ def login(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    login_throttle.clear_attempts(attempts)
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
