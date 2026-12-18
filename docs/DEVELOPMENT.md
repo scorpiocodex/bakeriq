@@ -54,7 +54,7 @@ make test         # Full backend suite, verbose
 make test-fast    # Same suite, stop at the first failure (-x)
 ```
 
-Tests run inside the api container against the `db_test` database on port 5433. Your dev data on port 5432 is untouched. **418 tests, all passing** (run in the Docker stack on 23 November 2026, about 85 seconds). There is no coverage tooling configured.
+Tests run inside the api container against the `db_test` database on port 5433. Your dev data on port 5432 is untouched. **482 tests, all passing** (19 December 2026, about 90 seconds). There is no coverage tooling configured.
 
 To run a single test or module:
 
@@ -136,10 +136,6 @@ Drops, recreates, migrates, and seeds the dev database. Wipes everything. Useful
 
 The seed script is `backend/scripts/seed_phase_2.py`. It creates the owner user, customers, categories, products, default-order templates and orders — the Phase 2 data set. It does **not** seed stock tracking (no product is stockable), conversations, registrations or tokens. If you need those, create them from the dashboard, by hand or via the bot.
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:18d69244a48d475b6063a37d76d126381d1968fedfbe39891f4dd9b3e1b9e435 -->
-
 The seed is limited to `ENVIRONMENT=development`, `dev`, `local` or `test`. When creating the owner, it reads the password from a hidden prompt or from `BAKERIQ_OWNER_PASSWORD` in the API container's environment for automation. Ordinary reseeding preserves an existing owner and password. An unseeded database can instead create its first account with `docker compose exec api python -m scripts.create_owner --email you@example.com --name "Your Name"`.
 
 ### Rotating the old seeded owner password
@@ -151,8 +147,6 @@ docker compose exec api python -m scripts.seed_phase_2 --rotate-owner-password
 ```
 
 If an older version was publicly exposed with that credential, also rotate `SECRET_KEY` and recreate the API container before reopening the tunnel. A password change alone does not invalidate existing JWTs; changing the signing key signs out all dashboard users. Review accounts and sensitive data changes made while the instance was exposed.
-
-<!-- /coderabbit-ai-generated:v1 -->
 
 ## Working on the WhatsApp channel
 

@@ -42,7 +42,7 @@ BakeriQ has two front ends, one API, and an async worker:
 +----------------------+                  +----------------------+
 ```
 
-**Why the API proxies both front ends.** Twilio needs one public URL, and ngrok's free tier gives one tunnel. Routing `/web` and `/app` through FastAPI means a single hostname reaches the API, the customer app, and the dashboard. Each Vite config declares a matching `base` so paths forward verbatim — stripping the prefix instead would break asset URLs. The API therefore serves three prefixes: `/api`, `/web`, `/app`. A production deployment would put a web server such as nginx in front of the built bundles to do the same routing; that is not built — the `nginx/` folder is an empty placeholder (see [`ROADMAP.md`](ROADMAP.md)).
+**Why the API proxies both front ends.** Twilio needs one public URL, and ngrok's free tier gives one tunnel. Routing `/web` and `/app` through FastAPI means a single hostname reaches the API, the customer app, and the dashboard. Each Vite config declares a matching `base` so paths forward verbatim — stripping the prefix instead would break asset URLs. The API therefore serves three prefixes: `/api`, `/web`, `/app`. A production deployment would put a web server such as nginx in front of the built bundles to do the same routing; that is not built (see [`ROADMAP.md`](ROADMAP.md)).
 
 **Redis** carries three things on separate databases: Celery's broker (DB 1), Celery's result backend (DB 2), and the in-progress cart cache (DB 0). Separate DBs so flushing the queue can't wipe cart state.
 
@@ -155,7 +155,7 @@ Note that `.env` changes need `docker compose up -d --force-recreate`, not `rest
 
 ### Tests
 
-`backend/tests/` — pytest. Tests use a separate `db_test` database container (port 5433) so they never touch dev data. **418 tests pass** (run inside the `api` container, 23 November 2026).
+`backend/tests/` — pytest. Tests use a separate `db_test` database container (port 5433) so they never touch dev data. **482 tests pass** (19 December 2026).
 
 Test conventions:
 

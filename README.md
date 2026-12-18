@@ -4,6 +4,12 @@ WhatsApp-first order management platform for local bakeries. Built as a single-t
 
 > **Status:** Complete. Built during a full-stack internship at Digital Mesh Softech (16 May – 27 July 2026) and finished as a working end-to-end system: customers order on WhatsApp, the owner runs the bakery from a web dashboard. Phases 1–3.5 shipped as planned; inventory (Phase 5) and billing (Phase 6) shipped in a simpler form than first scoped; a few roadmap items were deliberately left unbuilt. See [What's currently working](#whats-currently-working) and [`docs/ROADMAP.md`](docs/ROADMAP.md) for the exact boundary.
 
+## Watch the demo
+
+[![BakeriQ demo video: from a WhatsApp message to an invoice (3 min 17 s, narrated)](docs/screenshots/demo-poster.jpg)](docs/BakeriQ-demo.mp4)
+
+A 3 minute narrated walkthrough of the whole flow: the WhatsApp bot, the customer web app and the owner dashboard. It was recorded on 30 November 2026 with demo data, so the test count and the open items it mentions are from that date. To keep a copy, [download the MP4](https://github.com/scorpiocodex/bakeriq/raw/main/docs/BakeriQ-demo.mp4) (38 MB). The slide deck is [`docs/BakeriQ-workflows.pptx`](docs/BakeriQ-workflows.pptx).
+
 ## What problem this solves
 
 Local bakeries take orders informally — WhatsApp messages, regulars who order "the usual" every morning. The owner mentally tracks who's getting what, the chef prepares based on a verbal handoff, and nothing is written down until billing time.
@@ -22,9 +28,9 @@ The system is single-tenant by design (one bakery, one owner, one chef) and Indi
 
 **Backend:** FastAPI 0.165 · Python 3.11 · SQLAlchemy 2.0 · Alembic 1.13 · PostgreSQL 15 · Redis 7 · Celery 5.7 · JWT auth (PyJWT + bcrypt)
 **Messaging and LLM:** Twilio WhatsApp (Python SDK 9.3, Content Templates for tappable buttons) · Ollama running `llama3.2:3b` on the host
-**Frontends (two):** React 18 · Vite 5 · TailwindCSS 3 · TanStack Query v5 · react-router-dom v6 · axios · lucide-react — an owner dashboard (`frontend/`) and a token-authenticated customer web app (`frontend-customer/`)
+**Frontends (two):** React 18 · Vite 6 · TailwindCSS 3 · TanStack Query v5 · react-router-dom v6 · axios · lucide-react — an owner dashboard (`frontend/`) and a token-authenticated customer web app (`frontend-customer/`)
 **Infrastructure:** Docker Compose orchestrating db / db_test / redis / api / worker / frontend / frontend-customer; ngrok tunnel for Twilio's webhook in development
-**Testing:** pytest — 418 backend tests, all passing (run in the Docker stack on 23 November 2026)
+**Testing:** pytest — 482 backend tests, all passing (run on 19 December 2026)
 
 ## Quick start
 
@@ -53,22 +59,32 @@ make reset-db
 
 Then open:
 
-- **Dashboard:** http://localhost:5173
-- **Customer web app:** http://localhost:5174 (normally reached through a WhatsApp link, not directly)
+- **Dashboard:** http://localhost:5173/app/
+- **Customer web app:** http://localhost:5174/web/ (normally reached through a WhatsApp link, not directly)
 - **API docs (Swagger UI):** http://localhost:8000/docs
 - **API docs (ReDoc):** http://localhost:8000/redoc
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:48fa0f759b74afd7090547a53225160c8bfe5f9f36486f7972617d3cbb263808 -->
+The ports answer on this machine only, not on your local network.
 
 Log in as `owner@bakeriq.com` with the password you chose at the hidden seed prompt. For an existing database that used the old published password, follow the [owner password rotation steps](docs/DEVELOPMENT.md#rotating-the-old-seeded-owner-password).
-
-<!-- /coderabbit-ai-generated:v1 -->
 
 The seed script refuses to run unless `ENVIRONMENT` is a development value. That is a safety net for a deployment that sets `ENVIRONMENT` (the default is `development`), not a guarantee, so never run the seed against a real database. For a database that wasn't seeded, create the first account with `docker compose exec -it api python -m scripts.create_owner --email you@example.com --name "Your Name"`. After that, a superuser creates further accounts through `POST /api/v1/auth/register`, which is not open to the public.
 
 That gets the dashboard and API running. The WhatsApp side additionally needs a Twilio sandbox, an ngrok tunnel and a local Ollama — the full walkthrough, including troubleshooting, is in [`docs/SETUP.md`](docs/SETUP.md).
+
+## Run the live demo (Windows)
+
+With `.env` filled in (the Twilio, ngrok and Ollama steps in [`docs/SETUP.md`](docs/SETUP.md)), double-click `demo.bat`. It starts the Docker stack, Ollama, the ngrok tunnel and, unless you pass `-NoEmulator`, an Android emulator that plays the customer.
+
+| Command | What it does |
+|---|---|
+| `demo.bat` | Start everything |
+| `demo.bat check` | Readiness check; sends nothing |
+| `demo.bat reset` | Wipe the demo customer so onboarding can be shown again (asks first) |
+| `demo.bat stop` | Stop it all; data is kept |
+| `demo.bat help` | Everything else, including running on another PC |
+
+Follow [`docs/DEMO-DAY.md`](docs/DEMO-DAY.md) to prepare and [`docs/MOBILE-DEMO.md`](docs/MOBILE-DEMO.md) while presenting.
 
 ## Documentation
 
@@ -82,12 +98,17 @@ All project documentation lives in [`docs/`](docs/):
 | [ROADMAP.md](docs/ROADMAP.md) | What shipped, what was built differently than planned, what was left unbuilt |
 | [API.md](docs/API.md) | API reference summary (the live schema is at `/docs` when the API is running) |
 | [DECISIONS.md](docs/DECISIONS.md) | Design decision log — the "why" behind non-obvious choices |
+| [DEMO-DAY.md](docs/DEMO-DAY.md) | Checklist for showing the live demo |
+| [MOBILE-DEMO.md](docs/MOBILE-DEMO.md) | The demo script, step by step, with a phone as the customer |
+| [EMULATOR-DEMO.md](docs/EMULATOR-DEMO.md) | Setting up the Android emulator as the customer |
+| [OTHER-PC.md](docs/OTHER-PC.md) | Carrying the demo to another Windows PC on a USB stick |
+| [TEST-REPORT.md](docs/TEST-REPORT.md) | End-to-end run of the real WhatsApp flow, 30 November 2026 |
 
 ## What's currently working
 
 As of the latest commit on `main`:
 
-- **Authentication** — JWT login for the dashboard, protected routes; new accounts can only be created by a superuser
+- **Authentication** — JWT login for the dashboard, protected routes, a limit on repeated sign-in attempts; new accounts can only be created by a superuser
 - **Dashboard** — today's overview: order counts, revenue today, and a status board (Received → Preparing → Ready → Delivering)
 - **Customers** — create, edit, deactivate, reactivate; search and channel filters; per-customer default-order templates
 - **Products & Categories** — full CRUD, availability toggle, aliases for the bot's matcher, soft deactivation with order-history preservation
@@ -106,7 +127,7 @@ What's **not** built:
 - **Background scheduler** — no scheduled jobs
 - **Receipts as PDF, and CSV exports** — invoices are viewed on screen
 - **Editable business details** — the bakery name, address and contact on invoices come from `.env`; the Settings page only manages categories
-- **CI/CD, end-to-end tests and deployment configuration** — there is no `.github/` workflow, Playwright suite or hosting config; `nginx/` is an empty placeholder
+- **CI/CD, end-to-end tests and deployment configuration** — there is no `.github/` workflow, Playwright suite or hosting config, and no production web server setup
 - **Voice ordering** — dropped from scope
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the phase-by-phase detail.
@@ -137,11 +158,13 @@ bakeriq/
 │       ├── lib/                # Formatters and utilities
 │       └── pages/              # Top-level page components
 ├── frontend-customer/          # Customer web app (React + Vite), token-authenticated
-├── nginx/                      # Empty placeholder
 ├── scripts/                    # Bash wrappers behind the Makefile
+│   └── windows/                # What demo.bat runs
 ├── docs/                       # Project documentation
 ├── .devcontainer/              # VS Code dev container config (optional)
 ├── docker-compose.yml          # Service orchestration
+├── docker-compose.ipv6.yml     # Adds ::1; loaded by the Windows demo scripts
+├── demo.bat                    # One-click demo launcher (Windows)
 ├── Makefile                    # Day-to-day commands
 ├── LICENSE                     # MIT (see NOTICE.md for the reserved items)
 ├── NOTICE.md                   # Items excluded from the MIT grant
