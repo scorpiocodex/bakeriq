@@ -97,7 +97,7 @@ As of the latest commit on `main`:
 What's **not** built:
 
 - **Raw materials, recipes and stock movements** — the originally planned Phase 5 design. Inventory tracks stock on the product itself instead (see [ADR-24](docs/DECISIONS.md))
-- **Order notifications** — owner alerts for new, cancelled or edited orders, status updates to customers as an order progresses, and a notification-preferences screen. Only registration and approval notifications exist
+- **Order notifications** — owner alerts for new, cancelled or edited orders, status updates to customers for steps other than *ready*, and a notification-preferences screen. Only registration, approval and order-ready notifications exist
 - **Background scheduler** — no scheduled jobs
 - **Receipts as PDF, and CSV exports** — invoices are viewed on screen
 - **Editable business details** — the bakery name, address and contact on invoices come from `.env`; the Settings page only manages categories

@@ -36,15 +36,30 @@ run_with_spinner "Bringing up Docker services" \
 # try anything that depends on them
 sleep 4
 
+tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/bakeriq-dev-up.XXXXXXXXXX") \
+  || die "Could not create a private directory for ngrok output"
+check_output="$tmp_dir/ngrok-check.out"
+ngrok_log="$tmp_dir/ngrok.log"
+
+cleanup() {
+  rm -f -- "$check_output"
+  # Keep the log available while the detached tunnel can still write to it.
+  rmdir -- "$tmp_dir" 2>/dev/null || true
+}
+trap cleanup EXIT
+
 # --- Step 2: ensure ngrok is running -----------------------------------------
 # Free-tier ngrok sessions can die after long idles. Check first, start
 # only if needed. nohup + & detaches it so closing the shell doesn't kill
-# the tunnel; log to /tmp so we can grep later if anything went wrong.
+# the tunnel; keep its log in the private directory for troubleshooting.
 if pgrep -f "ngrok start" > /dev/null 2>&1; then
   status_ok "ngrok already running"
 else
   status_running "Starting ngrok (background)"
-  nohup ngrok start api > /tmp/ngrok-bakeriq.log 2>&1 &
+  # Open the log before detaching, so cleanup cannot remove its directory
+  # while the background command is still starting.
+  { nohup ngrok start api & } > "$ngrok_log" 2>&1
+  status_info "ngrok log:  tail -- $(printf '%q' "$ngrok_log")"
 
   # Wait for ngrok to actually serve a tunnel — pgrep returns
   # immediately but the tunnel takes ~2s to come up. Poll the local API.
@@ -61,7 +76,6 @@ else
     status_ok "ngrok started"
   else
     status_fail "ngrok started but no tunnel detected after 10s"
-    status_info "Check the log:  tail /tmp/ngrok-bakeriq.log"
     exit 1
   fi
 fi
@@ -78,7 +92,7 @@ echo
 status_running "Checking template URL alignment"
 
 set +e
-bash "$SCRIPT_DIR/ngrok-check.sh" > /tmp/ngrok-check.out 2>&1
+bash "$SCRIPT_DIR/ngrok-check.sh" > "$check_output" 2>&1
 check_status=$?
 set -e
 
@@ -102,7 +116,7 @@ case $check_status in
     ;;
   *)
     status_fail "ngrok-check failed (exit $check_status)"
-    sed 's/^/    /' /tmp/ngrok-check.out
+    sed 's/^/    /' "$check_output"
     exit 1
     ;;
 esac
@@ -112,7 +126,7 @@ echo
 echo "  ${C_GREEN}${C_BOLD}Stack ready.${C_RESET}"
 status_info "Frontend:        http://localhost:5173"
 status_info "API docs:        http://localhost:8000/docs"
-status_info "ngrok webhook:   $(grep -oE 'https://[^"]+\.ngrok-free\.dev' /tmp/ngrok-check.out | head -1)"
+status_info "ngrok webhook:   $(grep -oE 'https://[^"]+\.ngrok-free\.dev' "$check_output" | head -1)"
 echo
 status_info "Optional smoke test:  ${C_BOLD}make whatsapp-smoke${C_RESET}"
 echo

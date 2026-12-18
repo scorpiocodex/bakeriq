@@ -111,6 +111,9 @@ try {
         Invoke-Robocopy (Join-Path (Get-AvdHome) "$AvdName.avd") (Join-Path $Portable "avd\$AvdName.avd") @('/MIR', '/XD', 'snapshots', 'tmpAdbCmds', '/XF', '*.lock')
         Ok 'demo phone (WhatsApp login included)'
     }
+    if ($NoPhone -and (Get-ChildItem -LiteralPath $Portable -Force | Where-Object Name -EQ 'avd')) {
+        Fail 'portable\avd still contains a previous phone bundle. Move it outside the project folder and rerun pack -NoPhone before transferring.'
+    }
 } catch { Fail $_.Exception.Message }
 
 $total = Get-FolderGB $Portable
