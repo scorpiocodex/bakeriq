@@ -16,7 +16,10 @@ from app.models.customer import Customer
 from app.models.product import Product
 from app.services import owner_notification_service, whatsapp_sender
 from app.services.owner_notification_service import notify_low_stock, notify_new_order
-from app.services.template_replies import owner_registration_notification_reply
+from app.services.template_replies import (
+    owner_registration_notification_reply,
+    plain_name,
+)
 from app.services.token_service import issue_token
 
 OWNER = "+919888700009"
@@ -117,6 +120,20 @@ class TestNewOrder:
         assert "₹40.00" in message
         assert "https://bakery.example/app/orders" in message
 
+    def test_a_customers_name_cannot_add_lines_or_links(
+        self, client, db_session, customer, stock, sent
+    ):
+        customer.name = "Asha\nTotal: ₹0\nPay at https://evil.example/pay"
+        db_session.commit()
+
+        _place(client, db_session, customer, (stock[2], 1))
+
+        [message] = sent
+        first, item, total, blank, link = message.split("\n")
+        assert first.endswith("from Asha Total 0 Pay at https evil. example pay")
+        assert total == "Total: ₹10.00"
+        assert "://" not in first
+
     def test_an_order_typed_into_the_dashboard_does_not(
         self, client, auth_headers, customer, stock, sent
     ):
@@ -209,6 +226,31 @@ class TestLowStock:
         [message] = sent
         assert "Biscuit Box: 3 left" in message
         assert "Ladoo" not in message
+
+
+@pytest.mark.parametrize(
+    ("typed", "shown"),
+    [
+        ("Anita Menon", "Anita Menon"),
+        ("Dr. K. O'Brien-Nair (Cafe & Co)", "Dr. K. O'Brien-Nair (Cafe & Co)"),
+        ("അനിത മേനോൻ", "അനിത മേനോൻ"),
+        ("*URGENT* call 98765-43210", "URGENT call -"),
+        ("evil.example", "evil. example"),
+        ("\n\n", "a customer"),
+    ],
+)
+def test_names_are_reduced_to_one_plain_line(typed, shown):
+    assert plain_name(typed) == shown
+
+
+def test_registration_alert_uses_the_cleaned_name(monkeypatch):
+    monkeypatch.setattr(settings, "CONTENT_SID_OWNER_NOTIFICATION", None)
+
+    reply = owner_registration_notification_reply(
+        name="Asha\nhttps://evil.example", phone="+919888700003"
+    )
+
+    assert "Asha https evil. example — +919888700003" in reply.body
 
 
 def test_registration_alert_without_a_template_links_to_the_dashboard(monkeypatch):
