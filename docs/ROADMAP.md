@@ -167,7 +167,7 @@ Built and shipped:
 
 **Goal as planned:** make it deployable and durable enough to run in production for the bakery.
 
-The repository has no `.github/` workflows, no Playwright (or other end-to-end) tests, no hosting configuration, and no monitoring or backup setup; the `nginx/` folder is an empty placeholder. Verification during development was the backend pytest suite plus manual runs against the Twilio sandbox (`make whatsapp-smoke`).
+The repository has no `.github/` workflows, no Playwright (or other end-to-end) tests, no hosting configuration, and no monitoring or backup setup, and no web server configuration for production. Verification during development was the backend pytest suite plus manual runs against the Twilio sandbox (`make whatsapp-smoke`).
 
 ---
 

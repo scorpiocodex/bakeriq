@@ -4,7 +4,7 @@
 const pptxgen = require("pptxgenjs");
 const { applyTheme } = require("C:/Users/scorp/.claude/skills/synced/7c6b6bbf-51c5-448c-a471-02d7e75ffd79_97990abf-d2f4-471a-8e27-a4afeff12c16/pptx/scripts/apply_theme.js");
 
-const SHOTS = "C:/Users/scorp/dev/python/bakeriq/docs/screenshots/";
+const SHOTS = require("path").join(__dirname, "../screenshots/").replace(/\\/g, "/");
 const OUT = process.argv[2];
 
 const THEME = {

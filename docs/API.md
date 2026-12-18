@@ -22,10 +22,6 @@ This document is the "what exists and roughly what it does" view. Use Swagger wh
 
 ### `POST /api/v1/auth/login`
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:0a4fd70e3f943b923775faa8b81744dea8855b701dd221ea64bc55211dca0ff4 -->
-
 Exchange email + password for a JWT. The body is **form-encoded** (OAuth2 password flow), and the email goes in the `username` field. URL encode the password chosen during owner setup.
 
 ```
@@ -35,9 +31,9 @@ Content-Type: application/x-www-form-urlencoded
 username=owner@bakeriq.com&password=<url-encoded-owner-password>
 ```
 
-<!-- /coderabbit-ai-generated:v1 -->
-
 **Response 200:** `{ "access_token": "<JWT>", "token_type": "bearer" }`. Tokens last 7 days.
+
+**429** after 10 attempts within 15 minutes from one client address for one email. `Retry-After` gives the seconds to wait, and a correct password clears the count.
 
 **Response 401:** `{ "detail": "Incorrect email or password" }` — the same message for an unknown email and a wrong password, so accounts can't be enumerated. **403:** `{ "detail": "Account disabled" }`.
 
@@ -47,7 +43,7 @@ Returns the authenticated user: `id`, `email`, `full_name`, `is_active`, `is_sup
 
 ### `POST /api/v1/auth/register`
 
-Creates a dashboard user from `{ email, password, full_name? }` and returns it (201); 409 if the email exists. The password must be 8–72 characters. The new account is never a superuser.
+Creates a dashboard user from `{ email, password, full_name? }` and returns it (201); 409 if the email exists. The password must be at least 8 characters and at most 72 bytes. The new account is never a superuser.
 
 **Requires a superuser's JWT.** **401** without a token, **403** for a signed-in user who isn't a superuser. The seeded owner is a superuser.
 

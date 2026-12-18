@@ -323,7 +323,7 @@ The semantics differ too: cart tokens are customer-bound with a 30-minute expiry
 - Vite dev mode serves every import as a separate request. Through a tunnel with ~250 ms latency, a cold dashboard load is slow. Serving a built bundle would fix it if this becomes painful.
 - Each Vite server needs its docker service name in `allowedHosts`, because the proxy strips the original `Host` header.
 
-**Status (November 2026):** the production routing this decision says it mirrors was never built. `nginx/` is an empty placeholder, so the development proxy is the only `/api`, `/web`, `/app` routing in the repository.
+**Status (November 2026):** the production routing this decision says it mirrors was never built. there is no nginx or other web server configuration, so the development proxy is the only `/api`, `/web`, `/app` routing in the repository.
 
 ## ADR-24 — Stock lives on the product, for sealed goods only; the prep list is derived
 
