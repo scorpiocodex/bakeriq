@@ -24,6 +24,7 @@ import json
 from uuid import uuid4
 
 from app.main import app
+import pytest
 from app.models.customer import Customer
 from app.models.pending_registration import PendingRegistration
 from fastapi.testclient import TestClient
@@ -152,6 +153,48 @@ class TestApproveRegistration:
         db_session.refresh(reg)
         assert reg.status == "approved"
         assert reg.customer_id == customer.id
+
+    @pytest.mark.parametrize("reactivate", [False, True])
+    def test_incomplete_legacy_address_cannot_be_approved(
+        self, client: TestClient, db_session: Session, auth_headers, reactivate: bool
+    ):
+        phone = "+911111111149"
+        if reactivate:
+            old = Customer(
+                name="Old Name",
+                primary_phone=phone,
+                is_active=False,
+                address_line_1="1 Old Road",
+                city="Kochi",
+                state="Kerala",
+                pincode="682001",
+            )
+            db_session.add(old)
+            db_session.commit()
+
+        reg = _make_pending(db_session, phone=phone)
+        reg.city = None
+        db_session.commit()
+
+        response = client.post(
+            f"/api/v1/approvals/{reg.id}/approve", headers=auth_headers
+        )
+        assert response.status_code == 422
+        db_session.refresh(reg)
+        assert reg.status == "awaiting_approval"
+        assert reg.customer_id is None
+
+        if reactivate:
+            db_session.refresh(old)
+            assert not old.is_active
+            assert old.name == "Old Name"
+            assert old.city == "Kochi"
+        else:
+            assert db_session.scalar(select(Customer)) is None
+
+        response = client.get("/api/v1/customers?status=all", headers=auth_headers)
+        assert response.status_code == 200
+        assert response.json()["total"] == int(reactivate)
 
     def test_second_approve_returns_409(
         self, client: TestClient, db_session: Session, auth_headers
