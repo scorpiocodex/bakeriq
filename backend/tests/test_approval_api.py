@@ -19,8 +19,11 @@ If your project's fixture is named differently, adjust the import.
 
 from __future__ import annotations
 
+import asyncio
+import json
 from uuid import uuid4
 
+from app.main import app
 import pytest
 from app.models.customer import Customer
 from app.models.pending_registration import PendingRegistration
@@ -265,6 +268,41 @@ class TestApproveRegistration:
 
 
 class TestRejectRegistration:
+    def test_rejects_oversized_declared_body_before_auth(self, client: TestClient):
+        r = client.post(
+            f"/api/v1/approvals/{uuid4()}/reject",
+            content=b" " * (8 * 1024 + 1),
+            headers={"Content-Type": "application/json"},
+        )
+        assert r.status_code == 413
+
+    def test_rejects_oversized_stream_before_end_of_body(self):
+        # Drive ASGI directly so the test client cannot combine the chunks.
+        async def send_request():
+            path = f"/api/v1/approvals/{uuid4()}/reject"
+            scope = {
+                "type": "http",
+                "method": "POST",
+                "path": path,
+                "headers": [(b"content-type", b"application/json")],
+            }
+            chunks = iter((b" " * (8 * 1024), b" "))
+            messages = []
+
+            async def receive():
+                chunk = next(chunks, None)
+                assert chunk is not None, "The app kept reading after the limit"
+                return {"type": "http.request", "body": chunk, "more_body": True}
+
+            async def send(message):
+                messages.append(message)
+
+            await app(scope, receive, send)
+            assert messages[0]["type"] == "http.response.start"
+            assert messages[0]["status"] == 413
+
+        asyncio.run(send_request())
+
     def test_flips_status_no_customer_created(
         self, client: TestClient, db_session: Session, auth_headers
     ):
@@ -276,8 +314,8 @@ class TestRejectRegistration:
 
         r = client.post(
             f"/api/v1/approvals/{reg.id}/reject",
-            headers=auth_headers,
-            json={"reason": "Testing rejection"},
+            headers={**auth_headers, "Content-Type": "application/json"},
+            content=json.dumps({"reason": "😀" * 500}, ensure_ascii=True),
         )
         assert r.status_code == 200
 

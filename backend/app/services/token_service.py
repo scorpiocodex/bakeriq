@@ -90,7 +90,9 @@ def issue_token(
     return row
 
 
-def validate_token(db: Session, token: str) -> WebSessionToken | None:
+def validate_token(
+    db: Session, token: str, *, for_update: bool = False
+) -> WebSessionToken | None:
     """Return the token row if it's valid (exists, not expired, not
     consumed); None otherwise.
 
@@ -101,7 +103,14 @@ def validate_token(db: Session, token: str) -> WebSessionToken | None:
     Reading via this function does NOT extend the token's expiry. We
     want a hard window so abandoned carts naturally clear.
     """
-    row = db.scalar(select(WebSessionToken).where(WebSessionToken.token == token))
+    stmt = select(WebSessionToken).where(WebSessionToken.token == token)
+    if for_update:
+        # Lock only the token (customer is loaded by an outer join).
+        # Read current values even if the session already loaded this row.
+        stmt = stmt.with_for_update(of=WebSessionToken).execution_options(
+            populate_existing=True
+        )
+    row = db.scalar(stmt)
     if row is None:
         return None
 

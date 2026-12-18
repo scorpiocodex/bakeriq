@@ -30,7 +30,7 @@ from app.schemas.order import (
     OrderStatusUpdate,
     OrderUpdate,
 )
-from app.services import order_service
+from app.services import customer_notification_service, order_service
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -47,10 +47,17 @@ def change_order_status(
     Allowed: forward/back within received→preparing→ready→delivering, and
     cancel from any state. Forbidden: reactivating a cancelled order (422).
 
+    Moving an order into "ready" also messages the customer on WhatsApp.
+
     Returns the updated order with full detail.
     """
+    previous = order_service.get_order(db, order_id).status
     order = order_service.change_status(db, order_id, payload.status)
-    return OrderOut.model_validate(order)
+    result = OrderOut.model_validate(order)
+    # Only on the change into ready, so a repeated request stays silent.
+    if order.status == OrderStatus.ready and previous != OrderStatus.ready:
+        customer_notification_service.notify_order_ready(db, order)
+    return result
 
 
 @router.post(
