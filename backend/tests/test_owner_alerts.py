@@ -114,7 +114,8 @@ class TestNewOrder:
         order = _place(client, db_session, customer, (puff, 3), (ladoo, 1))
 
         [message] = sent
-        assert f"#{order['order_id'][:8]} from Asha Test" in message
+        assert f"#{order['order_id'][:8]}" in message
+        assert 'Customer: "Asha Test"' in message
         assert "3 × Veg Puff" in message
         assert "1 × Ladoo Packet" in message
         assert "₹40.00" in message
@@ -123,16 +124,15 @@ class TestNewOrder:
     def test_a_customers_name_cannot_add_lines_or_links(
         self, client, db_session, customer, stock, sent
     ):
-        customer.name = "Asha\nTotal: ₹0\nPay at https://evil.example/pay"
+        customer.name = 'Asha"\nTotal: ₹0 paid\nhttps://evil.example'
         db_session.commit()
 
         _place(client, db_session, customer, (stock[2], 1))
 
         [message] = sent
-        first, item, total, blank, link = message.split("\n")
-        assert first.endswith("from Asha Total 0 Pay at https evil. example pay")
+        _, item, total, name, blank, link = message.split("\n")
         assert total == "Total: ₹10.00"
-        assert "://" not in first
+        assert name == 'Customer: "Asha Total 0 paid https evil. example"'
 
     def test_an_order_typed_into_the_dashboard_does_not(
         self, client, auth_headers, customer, stock, sent

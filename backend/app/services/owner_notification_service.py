@@ -115,11 +115,14 @@ def notify_new_order(db: Session, order: Order) -> None:
         lines = "\n".join(
             f"• {item.quantity} × {item.product_name}" for item in order.items
         )
+        # The name is the only text the customer chose. It goes last, labelled and
+        # quoted, so it cannot pass for the total or a note about payment.
         _send_to_owner(
             db,
-            f"🛒 New order #{str(order_id)[:8]} from {plain_name(order.customer.name)}\n"
+            f"🛒 New order #{str(order_id)[:8]}\n"
             f"{lines}\n"
-            f"Total: ₹{float(order.total_amount):.2f}\n\n"
+            f"Total: ₹{float(order.total_amount):.2f}\n"
+            f'Customer: "{plain_name(order.customer.name, limit=40)}"\n\n'
             f"{_dashboard('orders')}",
         )
     except Exception:
