@@ -1,3 +1,5 @@
+# Ports are published on this machine only, never to the local network. Both loopback addresses are
+# listed because Windows tries ::1 first for "localhost" and waits 2 seconds if nothing answers there.
 services:
   db:
     image: postgres:15-alpine
@@ -10,7 +12,8 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
+      - "[::1]:5432:5432"
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
       interval: 5s
@@ -45,7 +48,8 @@ services:
     volumes:
       - ./backend:/app
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+      - "[::1]:8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -90,7 +94,8 @@ services:
       - ./frontend:/app
       - /app/node_modules
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
+      - "[::1]:5173:5173"
     depends_on:
       - api
     command: npm run dev -- --host 0.0.0.0
@@ -108,7 +113,8 @@ services:
       - ./frontend-customer:/app
       - /app/node_modules
     ports:
-      - "5174:5174"
+      - "127.0.0.1:5174:5174"
+      - "[::1]:5174:5174"
     depends_on:
       - api
     command: npm run dev -- --host 0.0.0.0 --port 5174
@@ -122,7 +128,8 @@ services:
       POSTGRES_PASSWORD: bakeriq_test_password
       POSTGRES_DB: bakeriq_test
     ports:
-      - "5433:5432" # different host port to avoid clash with main db
+      - "127.0.0.1:5433:5432" # different host port to avoid clash with main db
+      - "[::1]:5433:5432"
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U bakeriq_test -d bakeriq_test" ]
       interval: 5s

@@ -8,6 +8,14 @@ $script:Image    = 'system-images;android-34;google_apis_playstore;x86_64'
 $script:ImageDir = 'system-images\android-34\google_apis_playstore\x86_64'
 $script:Marker   = Join-Path $env:LOCALAPPDATA 'bakeriq-demo\restored.json'
 $script:HomeMarker = Join-Path $env:LOCALAPPDATA 'bakeriq-demo\home-pc'   # written by pack: never clean this PC
+# Compose takes a variable already set in the terminal over the same one in .env, so a terminal that
+# once loaded .env would keep passing old passwords. For these scripts, .env is the only source.
+$envFile = Join-Path $script:Root '.env'
+if (Test-Path $envFile) {
+    foreach ($line in Get-Content $envFile) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=') { Remove-Item "env:$($Matches[1])" -ErrorAction SilentlyContinue }
+    }
+}
 $env:COMPOSE_PROJECT_NAME = 'bakeriq'    # same container and image names whatever the folder is called
 
 function Update-SessionPath {
