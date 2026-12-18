@@ -37,7 +37,7 @@ through Twilio and your ngrok tunnel to the bot.
 | 2 | Tap **Register now** | The registration form opens in the phone browser | "The phone number comes from WhatsApp and is locked." |
 | 2a | First time only | WhatsApp shows "Securely browse this business website": tap **Continue**. Then an ngrok page says "You are about to visit...": tap **Visit Site** | "WhatsApp opens business links in its own browser. The ngrok page is the free tier; a real domain removes it." |
 | 3 | Fill in a name and an address, tap **Submit registration** | "Registration submitted!" | "The owner is alerted." |
-| 4 | Back in WhatsApp | A card arrives: "New registration: <name> ... Tap to review on the dashboard." with **Open dashboard** | "The alert goes to the owner's phone (your main number). With the emulator as the buyer, show it on your real phone, or skip it and approve from the dashboard." |
+| 4 | Back in WhatsApp | A card arrives: "New registration: Name: "<name>" ... Tap to review on the dashboard." with **Open dashboard** | "The alert goes to the owner's phone (your main number). With the emulator as the buyer, show it on your real phone, or skip it and approve from the dashboard." |
 | 5 | Laptop: **Approvals** page > **Approve** | Phone gets "Good news <name> - you're approved!" with **New order** and **Menu** | "One tap turns a stranger into a customer." |
 
 ### Part 2: Ordering (about 4 minutes)
@@ -49,13 +49,13 @@ through Twilio and your ngrok tunnel to the bot.
 | 8 | Type: `2 veg puff and 3 ladoo please` | After about 10 to 15 seconds: "I understood your order: Veg Puff x 2, Ladoo x 3, Total 81" plus **Open cart** | "That is free text. A local AI model reads it, and a matcher checks it against the real menu. No cloud AI cost." |
 | 9 | Tap **Open cart** | The cart is already filled in | "No login. The link is the credential and lasts 30 minutes." |
 | 10 | Change a quantity or add an item, then tap **Confirm & place order** | "Order placed!" | "The buyer confirms; the bot never guesses silently." |
-| 11 | Back in WhatsApp | Confirmation card with the items and total, buttons **Order status**, **Invoice**, **New order** | |
+| 11 | Back in WhatsApp | Confirmation card with the items and total, buttons **Order status**, **Invoice**, **New order**. Your own phone gets the new-order alert | "I hear about the order without watching a screen." |
 
 ### Part 3: The owner and the invoice (about 2 minutes)
 
 | # | You do | What appears | What to say |
 |---|---|---|---|
-| 12 | Laptop: **Orders** > open the new order > **Mark as Preparing** | Status badge changes | "The owner sees it the moment it is placed." |
+| 12 | Laptop: **Orders** > open the new order > **Mark as Preparing** | Status badge changes; the buyer gets "we've started preparing your order" | "The buyer is told without anyone typing." |
 | 13 | Phone: tap **Order status** | "Preparing - being made now" | "Buyers can check without calling." |
 | 14 | Phone: tap **Invoice**, then **View invoice** | The invoice opens in the browser | "Per customer, per day, from a button." |
 

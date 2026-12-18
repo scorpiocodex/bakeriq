@@ -37,6 +37,7 @@ from app.services import (
     cart_cache,
     inventory_service,
     order_service,
+    owner_notification_service,
     template_replies,
     token_service,
     whatsapp_sender,
@@ -339,6 +340,7 @@ def place_order(
             for item in items
         ],
     )
+    low_before = inventory_service.low_stock_ids(db)
     order = order_service.create_order(db, order_payload, commit=False)
     token_service.consume_token(db, row)
     db.commit()
@@ -377,6 +379,10 @@ def place_order(
         reply=reply,
     )
     db.commit()
+
+    # Then the owner. Both are best-effort and never raise.
+    owner_notification_service.notify_new_order(db, order)
+    owner_notification_service.notify_low_stock(db, already_low=low_before)
 
     return {
         "ok": True,

@@ -54,7 +54,7 @@ make test         # Full backend suite, verbose
 make test-fast    # Same suite, stop at the first failure (-x)
 ```
 
-Tests run inside the api container against the `db_test` database on port 5433. Your dev data on port 5432 is untouched. **482 tests, all passing** (19 December 2026, about 90 seconds). There is no coverage tooling configured.
+Tests run inside the api container against the `db_test` database on port 5433. Your dev data on port 5432 is untouched. **505 tests, all passing** (19 December 2026, about 90 seconds). There is no coverage tooling configured.
 
 To run a single test or module:
 
@@ -69,7 +69,7 @@ Tables are truncated between tests by the fixture in `conftest.py`. You should n
 
 ### Tests and real WhatsApp messages
 
-`conftest.py` has an autouse fixture (`mute_outbound_notifications`) that stubs out `owner_notification_service.notify_new_registration` and `customer_notification_service.notify_approved`. Without it, the registration and approval endpoint tests fire **real** WhatsApp messages at the owner's phone and a customer's, against a sandbox quota of 50/day.
+`conftest.py` has an autouse fixture (`mute_outbound_notifications`) that stubs out the notification functions in `owner_notification_service` and `customer_notification_service`. Without it, many endpoint tests would send **real** WhatsApp messages to the owner's phone and a customer's, against a sandbox quota of 50/day. Add any new notification function to it.
 
 When you run the suite against a `.env` that holds real Twilio credentials and you want certainty that nothing can be sent, override them for the run: `docker compose exec -T -e TWILIO_ACCOUNT_SID=ACdummy -e TWILIO_AUTH_TOKEN=dummy api pytest tests/ -q`.
 

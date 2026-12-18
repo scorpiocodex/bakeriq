@@ -118,10 +118,10 @@ def fake_twilio_client(monkeypatch):
 def mute_outbound_notifications(monkeypatch):
     """Prevent tests from firing real WhatsApp messages.
 
-    Three triggers so far: submitting the registration form notifies the
-    owner, approving one notifies the customer, and marking an order ready
-    notifies the customer. All call Twilio directly, so without this a full
-    suite run burns sandbox quota and spams two real phones.
+    The owner hears about registrations, new orders and low stock; the
+    customer about approval and order progress. All call Twilio directly, so
+    without this a full suite run burns sandbox quota and spams two real
+    phones.
 
     Patched at the module attribute rather than the import site, because
     the callers resolve the function at call time.
@@ -143,6 +143,16 @@ def mute_outbound_notifications(monkeypatch):
     )
     monkeypatch.setattr(
         customer_notification_service,
-        "notify_order_ready",
+        "notify_order_status",
         lambda db, order: None,
+    )
+    monkeypatch.setattr(
+        owner_notification_service,
+        "notify_new_order",
+        lambda db, order: None,
+    )
+    monkeypatch.setattr(
+        owner_notification_service,
+        "notify_low_stock",
+        lambda db, *, already_low: None,
     )

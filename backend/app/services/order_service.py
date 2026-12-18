@@ -65,6 +65,15 @@ def _validate_transition(current: OrderStatus, target: OrderStatus) -> None:
     return
 
 
+def is_news_to_customer(previous: OrderStatus, current: OrderStatus) -> bool:
+    """A step forward or a cancellation is; a repeat or a correction is not."""
+    if previous == current:
+        return False
+    if current == OrderStatus.cancelled:
+        return True
+    return previous in _FORWARD and _FORWARD.index(current) > _FORWARD.index(previous)
+
+
 def _validate_customer(db: Session, customer_id: UUID) -> Customer:
     customer = db.get(Customer, customer_id)
     if customer is None:

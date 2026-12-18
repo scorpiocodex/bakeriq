@@ -19,7 +19,7 @@ The setup: the **emulator** is the customer, **your main phone** is the owner, t
 2. Double-click `demo.bat` and wait for "All set". If the phone's picture freezes: `demo.bat emulator -ColdBoot`.
 3. Send the `join` code again from both WhatsApps if more than 2 days have passed.
 4. Open: the deck (`docs\BakeriQ-workflows.pptx`), the dashboard (`http://localhost:5173/app/`, signed in), the emulator window.
-5. Keep your phone nearby for the owner alert, or plan to approve from the dashboard instead.
+5. Keep your phone nearby for the owner alerts, or plan to approve from the dashboard instead.
 6. If you sent a test message, run `demo.bat reset` again so the audience sees onboarding from scratch.
 
 ## If you must use another PC
@@ -45,11 +45,13 @@ Run `demo.bat pack` the night before and follow `OTHER-PC.md`. It needs preparat
 | Laptop is slow | `demo.bat stop`, then `demo.bat -NoEmulator` and demo from the deck and the video. |
 
 Know before they ask (found while testing):
-- The buyer gets an automatic WhatsApp message when you press **Mark as Ready**. No other status change sends one
-  (the deck and the video still list this as planned). For other statuses the buyer taps **Order status**.
-- Change status only on your demo buyer's order. The seeded customers have made-up numbers, so marking theirs ready
-  tries a send that fails.
-- The owner alert goes to your real phone (OWNER_WHATSAPP_PHONE). The buyer gets "you're approved" when you approve.
+- The buyer gets an automatic WhatsApp message when you move an order to **Preparing**, **Ready** or **Delivering**, or
+  cancel it. A step back sends nothing. (The deck and the video still list most of this as planned.)
+- You get a WhatsApp alert when the buyer places an order, and when a product reaches its low-stock threshold.
+- A full order now sends about five messages or more. The sandbox allows 50 in 24 hours, so rehearse sparingly.
+- Change status only on your demo buyer's order. The seeded customers have made-up numbers, so changing theirs tries a
+  send that fails.
+- Owner alerts go to your real phone (OWNER_WHATSAPP_PHONE). The buyer gets "you're approved" when you approve.
 - The first link tap in the emulator shows two one-time prompts (WhatsApp's browser notice, ngrok's Visit Site). They were
   already accepted on this emulator, but may reappear after a wipe.
 

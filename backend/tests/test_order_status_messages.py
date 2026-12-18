@@ -1,4 +1,4 @@
-"""Tests for the "your order is ready" WhatsApp message.
+"""Tests for the WhatsApp messages a customer gets as an order moves on.
 
 The notification is muted by the autouse fixture in conftest. These tests
 either spy on it (to see when the endpoint calls it) or put the real
@@ -17,7 +17,7 @@ from app.models.product import Product
 from app.services import customer_notification_service, whatsapp_sender
 
 # Bound at import, before the conftest mute replaces the module attribute.
-from app.services.customer_notification_service import notify_order_ready
+from app.services.customer_notification_service import notify_order_status
 
 PRIMARY = "+919888700001"
 SECONDARY = "+919888700002"
@@ -52,12 +52,12 @@ def order(client, db_session, auth_headers) -> Order:
 
 @pytest.fixture
 def calls(monkeypatch):
-    """Record the orders the endpoint asks to be notified about."""
+    """Record the status of the order each time the endpoint asks to notify."""
     seen = []
     monkeypatch.setattr(
         customer_notification_service,
-        "notify_order_ready",
-        lambda db, order: seen.append(order.id),
+        "notify_order_status",
+        lambda db, order: seen.append(order.status.value),
     )
     return seen
 
@@ -86,46 +86,70 @@ def _move(client, auth_headers, order, status: str):
 
 
 class TestWhenTheEndpointNotifies:
-    def test_marking_ready_notifies_once(self, client, auth_headers, order, calls):
-        _move(client, auth_headers, order, "preparing")
-        _move(client, auth_headers, order, "ready")
-        assert calls == [order.id]
+    def test_each_step_forward_notifies_once(self, client, auth_headers, order, calls):
+        for status in ["preparing", "ready", "delivering"]:
+            _move(client, auth_headers, order, status)
+        assert calls == ["preparing", "ready", "delivering"]
 
-    def test_skipping_straight_to_ready_notifies(
+    def test_skipping_ahead_sends_only_the_new_status(
         self, client, auth_headers, order, calls
     ):
         _move(client, auth_headers, order, "ready")
-        assert calls == [order.id]
+        assert calls == ["ready"]
 
-    def test_repeating_ready_stays_silent(self, client, auth_headers, order, calls):
+    def test_repeating_a_status_stays_silent(self, client, auth_headers, order, calls):
         _move(client, auth_headers, order, "ready")
         _move(client, auth_headers, order, "ready")
-        assert calls == [order.id]
+        assert calls == ["ready"]
 
-    @pytest.mark.parametrize("status", ["preparing", "delivering", "cancelled"])
-    def test_other_statuses_stay_silent(
-        self, client, auth_headers, order, calls, status
-    ):
-        _move(client, auth_headers, order, status)
-        assert calls == []
+    def test_stepping_back_stays_silent(self, client, auth_headers, order, calls):
+        _move(client, auth_headers, order, "delivering")
+        _move(client, auth_headers, order, "ready")
+        _move(client, auth_headers, order, "preparing")
+        _move(client, auth_headers, order, "received")
+        assert calls == ["delivering"]
+
+    def test_cancelling_notifies_once(self, client, auth_headers, order, calls):
+        _move(client, auth_headers, order, "cancelled")
+        _move(client, auth_headers, order, "cancelled")
+        assert calls == ["cancelled"]
 
 
 class TestTheMessage:
-    def test_names_the_order_and_total(self, db_session, order, sent):
-        notify_order_ready(db_session, order)
+    @pytest.mark.parametrize(
+        ("status", "words"),
+        [
+            (OrderStatus.preparing, "started preparing"),
+            (OrderStatus.ready, "is ready"),
+            (OrderStatus.delivering, "on its way"),
+            (OrderStatus.cancelled, "has been cancelled"),
+        ],
+    )
+    def test_names_the_order_and_says_what_happened(
+        self, db_session, order, sent, status, words
+    ):
+        order.status = status
+        db_session.commit()
+
+        notify_order_status(db_session, order)
 
         [(phone, [reply])] = sent
         assert phone == PRIMARY
-        assert f"#{str(order.id)[:8]} is ready" in reply.body
+        assert f"#{str(order.id)[:8]}" in reply.body
+        assert words in reply.body
         assert "Meera" in reply.body
-        assert "₹36.00" in reply.body
+
+    def test_received_has_no_message(self, db_session, order, sent):
+        notify_order_status(db_session, order)
+        assert sent == []
 
     def test_uses_the_preferred_second_phone(self, db_session, order, sent):
+        order.status = OrderStatus.ready
         order.customer.secondary_phone = SECONDARY
         order.customer.preferred_channel_phone = PreferredPhone.SECONDARY
         db_session.commit()
 
-        notify_order_ready(db_session, order)
+        notify_order_status(db_session, order)
 
         assert [phone for phone, _ in sent] == [SECONDARY]
 
@@ -133,18 +157,20 @@ class TestTheMessage:
     def test_skips_customers_who_cannot_be_messaged(
         self, db_session, order, sent, field
     ):
+        order.status = OrderStatus.ready
         setattr(order.customer, field, False)
         db_session.commit()
 
-        notify_order_ready(db_session, order)
+        notify_order_status(db_session, order)
 
         assert sent == []
 
     def test_skips_drafts(self, db_session, order, sent):
+        order.status = OrderStatus.ready
         order.is_draft = True
         db_session.commit()
 
-        notify_order_ready(db_session, order)
+        notify_order_status(db_session, order)
 
         assert sent == []
 
@@ -156,7 +182,7 @@ class TestTheMessage:
 
         monkeypatch.setattr(whatsapp_sender, "send_replies", _boom)
         monkeypatch.setattr(
-            customer_notification_service, "notify_order_ready", notify_order_ready
+            customer_notification_service, "notify_order_status", notify_order_status
         )
 
         r = _move(client, auth_headers, order, "ready")
