@@ -127,7 +127,7 @@ What's **not** built:
 - **Background scheduler** — no scheduled jobs
 - **Receipts as PDF, and CSV exports** — invoices are viewed on screen
 - **Editable business details** — the bakery name, address and contact on invoices come from `.env`; the Settings page only manages categories
-- **CI/CD, end-to-end tests and deployment configuration** — there is no `.github/` workflow, Playwright suite or hosting config, and no production web server setup
+- **End-to-end tests and deployment** — no Playwright suite, hosting config or production web server setup. CI runs the backend tests and builds both frontends
 - **Voice ordering** — dropped from scope
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the phase-by-phase detail.
@@ -161,6 +161,7 @@ bakeriq/
 ├── scripts/                    # Bash wrappers behind the Makefile
 │   └── windows/                # What demo.bat runs
 ├── docs/                       # Project documentation
+├── .github/workflows/          # CI: backend tests and frontend builds
 ├── .devcontainer/              # VS Code dev container config (optional)
 ├── docker-compose.yml          # Service orchestration
 ├── docker-compose.ipv6.yml     # Adds ::1; loaded by the Windows demo scripts
