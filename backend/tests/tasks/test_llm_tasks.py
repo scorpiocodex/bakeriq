@@ -20,7 +20,7 @@ Coverage (post Substep 5 — list[Reply] shape):
   Reply structure (2): handoff produces text + cart_link_template;
                        no-match/nothing-available produce text + nav/fallback
                        templates.
-  Side effects (2): outbound is sent to the correct phone; matched
+  Side effects (2): outbound is sent only to the customer's number; matched
                     branch leaves a populated cart in Redis.
   Customer missing (1): graceful no-op if the customer was deleted between
                         webhook and worker pickup.
@@ -296,7 +296,7 @@ def test_no_match_branch_when_both_empty(
 
 @patch("app.tasks.llm.whatsapp_sender.send_replies")
 @patch("app.services.llm_parser_service.get_client")
-def test_send_to_phone_matches_arg(
+def test_nothing_is_sent_to_a_number_that_is_not_the_customers(
     mock_get_client,
     mock_send_replies,
     db_session,
@@ -304,19 +304,18 @@ def test_send_to_phone_matches_arg(
     conversation,
     stub_products,
 ):
-    """Outbound goes to the `phone` arg, not customer.primary_phone (which
-    could differ if the inbound came from a secondary number)."""
-    mock_get_client.return_value = _mock_ollama_returning('{"items": []}')
-    mock_send_replies.return_value = ["SM_text", "SM_template"]
-
-    parse_and_send.run(
+    """The reply holds the customer's cart link, so a job naming another
+    number is dropped before anything is parsed or sent."""
+    result = parse_and_send.run(
         customer_id=str(customer.id),
         conversation_id=str(conversation.id),
         phone="+919999000000",  # different from customer.primary_phone
-        body="hello",
+        body="2 veg puff",
     )
 
-    assert _get_sent_phone(mock_send_replies) == "+919999000000"
+    assert result == {"status": "recipient_mismatch"}
+    mock_send_replies.assert_not_called()
+    mock_get_client.assert_not_called()
 
 
 @patch("app.tasks.llm.whatsapp_sender.send_replies")
