@@ -147,6 +147,28 @@ async function recordScene(browser, s) {
 
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, storageState: STATE });
   await ctx.addInitScript(MASK);
+  if (s.id === "s05" && MAP.length) {
+    // The read-only input is populated from this response, not a DOM text node.
+    // Mask every fetch before React sees it, including refetches during capture.
+    const registrationUrl = new URL(`/api/v1/register/${DEMO.register}`, s.src()).href;
+    await ctx.route(registrationUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      try {
+        const response = await route.fetch();
+        if (response.status() !== 200) return await route.fulfill({ response });
+        const data = await response.json();
+        const pair = MAP.find(([real]) => real === data.phone);
+        if (!pair) return await route.fulfill({ response });
+        const headers = response.headers();
+        delete headers["content-length"];
+        delete headers["content-encoding"];
+        await route.fulfill({ response, headers, json: { ...data, phone: pair[1] } });
+      } catch {
+        // Never retry the request without masking if interception fails.
+        await route.abort();
+      }
+    });
+  }
   const page = await ctx.newPage();
   await page.goto("file:///" + wfile.replace(/\\/g, "/"), { waitUntil: "load" });
   let frame = page.frames().find((f) => f !== page.mainFrame());
