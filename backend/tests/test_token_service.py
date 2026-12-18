@@ -11,6 +11,9 @@ from app.services.token_service import (
     issue_token,
     validate_token,
 )
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 
 @pytest.fixture
@@ -113,3 +116,24 @@ def test_consume_token_sets_consumed_at(db_session, customer):
     # consumed_at should be roughly now
     delta = abs((refreshed.consumed_at - datetime.now(timezone.utc)).total_seconds())
     assert delta < 2
+
+
+def test_placement_validation_holds_exclusive_token_lock(db_session, customer):
+    row = issue_token(db_session, customer=customer, kind="new")
+    db_session.commit()
+    token = row.token
+
+    assert validate_token(db_session, token, for_update=True) is not None
+    probe = (
+        select(WebSessionToken.token)
+        .where(WebSessionToken.token == token)
+        .with_for_update(nowait=True)
+    )
+    with Session(db_session.bind) as other_session:
+        with pytest.raises(OperationalError) as error:
+            other_session.scalar(probe)
+        assert error.value.orig.pgcode == "55P03"  # lock_not_available
+
+    db_session.rollback()
+    with Session(db_session.bind) as other_session:
+        assert other_session.scalar(probe) == token

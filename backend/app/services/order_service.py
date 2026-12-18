@@ -130,7 +130,10 @@ def _build_items(
 # === CRUD ===================================================================
 
 
-def create_order(db: Session, payload: OrderCreate) -> Order:
+def create_order(
+    db: Session, payload: OrderCreate, *, commit: bool = True
+) -> Order:
+    """Create an order and reserve stock; callers may own the commit."""
     _validate_customer(db, payload.customer_id)
     items, total = _build_items(db, payload.items)
 
@@ -151,8 +154,9 @@ def create_order(db: Session, payload: OrderCreate) -> Order:
     db.flush()
     inventory_service.deduct_for_order(db, order)
 
-    db.commit()
-    db.refresh(order)
+    if commit:
+        db.commit()
+        db.refresh(order)
     return order
 
 
