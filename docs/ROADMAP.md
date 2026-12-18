@@ -21,7 +21,7 @@ Not everything on the original plan was built, and two phases were built differe
 | 4 — Notifications | Partly built | Registration, approval and order-ready notifications |
 | 5 — Inventory | Built, simplified | Stock counts on products, stock deduction, prep list — not the raw-materials design |
 | 6 — Billing | Built, simplified | Owner billing views and invoices, customer invoice link on WhatsApp — no PDF or CSV |
-| Testing & deployment | Not built | No CI, end-to-end tests or deployment configuration |
+| Testing & deployment | Partly built | CI for tests and builds; no end-to-end tests or deployment configuration |
 
 ## Phase 1 — Foundation ✓
 
@@ -164,11 +164,11 @@ Built and shipped:
 
 **Not built:** monthly invoices for regular customers (per the author, there wasn't time to finish them before the internship ended), receipts as downloadable PDFs, CSV exports, and tax-year summaries. Invoices are viewed on screen, per customer per day. Analytics was dropped from this phase earlier — see ADR-12.
 
-## Testing & deployment ✗ *(not built)*
+## Testing & deployment *(partly built)*
 
 **Goal as planned:** make it deployable and durable enough to run in production for the bakery.
 
-The repository has no `.github/` workflows, no Playwright (or other end-to-end) tests, no hosting configuration, and no monitoring or backup setup and no web server configuration for production. Verification during development was the backend pytest suite plus manual runs against the Twilio sandbox (`make whatsapp-smoke`).
+A GitHub Actions workflow (added December 2026) runs the backend tests and builds both frontends on every pull request. There are no Playwright (or other end-to-end) tests, no hosting configuration, no monitoring or backup setup and no web server configuration for production. Verification during development was the backend pytest suite plus manual runs against the Twilio sandbox (`make whatsapp-smoke`).
 
 ---
 
@@ -207,7 +207,7 @@ Found while verifying this documentation against the code on 23 November 2026. M
 Nothing below is promised; this is the backlog the code points to, in roughly the order it would make sense:
 
 1. **Order notifications** — owner alerts, and customer updates beyond the *ready* message. The Content Template pattern and the "never fail the request on a Twilio error" rule from Phases 3.5 and 4 already cover how.
-2. **Deployment and CI** — a hosted target, a CI workflow for the pytest suite, and the routing (`/api`, `/web`, `/app`) that the development proxy currently provides.
+2. **Deployment** — a hosted target and the routing (`/api`, `/web`, `/app`) that the development proxy currently provides.
 3. **Editable bakery details** — the `BusinessDetails` schema is already isolated so its source can move from `.env` to a table without changing the invoice shape.
 4. **PDF receipts and CSV exports.**
 5. **Raw-materials inventory** — only if recipe-level planning or costing is wanted. What shipped covers sealed goods through product-level stock and made-to-order items through the derived prep list (see ADR-24).

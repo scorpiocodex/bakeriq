@@ -503,7 +503,7 @@ Flagged here so you know they're missing by design, not by accident:
 - **Raw-materials inventory** — no `raw_materials`, `recipes` or `stock_movements` tables. Stock lives on the product for sealed goods only (see [Inventory and the prep list](#inventory-and-the-prep-list) and ADR-24).
 - **Receipts and exports** — invoices are viewed on screen; there is no PDF or CSV generation.
 - **Editable business details** — the invoice header comes from `.env`; Settings has no bakery-info section.
-- **Production routing, CI and deployment** — the `/api`, `/web`, `/app` routing is done by the API's development proxy; there is no nginx configuration, CI workflow or hosting setup.
+- **Production routing and deployment** — the `/api`, `/web`, `/app` routing is done by the API's development proxy; there is no nginx configuration or hosting setup.
 - **Voice ordering** — dropped. WhatsApp is the only ordering channel.
 
 See [`ROADMAP.md`](ROADMAP.md) for the full plan and rationale.
