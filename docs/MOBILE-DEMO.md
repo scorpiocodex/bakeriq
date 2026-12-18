@@ -37,7 +37,7 @@ through Twilio and your ngrok tunnel to the bot.
 | 2 | Tap **Register now** | The registration form opens in the phone browser | "The phone number comes from WhatsApp and is locked." |
 | 2a | First time only | WhatsApp shows "Securely browse this business website": tap **Continue**. Then an ngrok page says "You are about to visit...": tap **Visit Site** | "WhatsApp opens business links in its own browser. The ngrok page is the free tier; a real domain removes it." |
 | 3 | Fill in a name and an address, tap **Submit registration** | "Registration submitted!" | "The owner is alerted." |
-| 4 | Back in WhatsApp | A card arrives: "New registration: <name> ... Tap to review on the dashboard." with **Open dashboard** | "The alert goes to the owner's phone (your main number). With the emulator as the buyer, show it on your real phone, or skip it and approve from the dashboard." |
+| 4 | Back in WhatsApp | A card arrives: "New registration: Name: "<name>" ... Tap to review on the dashboard." with **Open dashboard** | "The alert goes to the owner's phone (your main number). With the emulator as the buyer, show it on your real phone, or skip it and approve from the dashboard." |
 | 5 | Laptop: **Approvals** page > **Approve** | Phone gets "Good news <name> - you're approved!" with **New order** and **Menu** | "One tap turns a stranger into a customer." |
 
 ### Part 2: Ordering (about 4 minutes)
