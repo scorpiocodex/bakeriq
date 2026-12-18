@@ -26,7 +26,32 @@ PHONE_REGEX = r"^\+\d{10,15}$"
 PINCODE_REGEX = r"^\d{6}$"
 
 
-class CustomerBase(BaseModel):
+class CustomerAddress(BaseModel):
+    """Address required for customer creation and responses."""
+
+    # === Address fields — Indian postal format ===
+    address_line_1: str = Field(min_length=1, max_length=255)
+    address_line_2: str | None = Field(default=None, max_length=255)
+    city: str = Field(min_length=1, max_length=100)
+    state: str = Field(min_length=1, max_length=100)
+    pincode: str = Field(pattern=PINCODE_REGEX)
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def normalise_pincode(cls, v: str | None) -> str | None:
+        """Strip whitespace before the 6-digit regex check.
+
+        Allows users to paste "682 314" or "682314 " from forms/emails.
+        Final value stored in DB is always 6 digits with nothing else.
+        """
+        if v is None:
+            return v
+        if isinstance(v, str):
+            return v.strip().replace(" ", "")
+        return v
+
+
+class CustomerBase(CustomerAddress):
     """Fields shared between create / update / read."""
 
     model_config = ConfigDict(use_enum_values=True)
@@ -36,13 +61,6 @@ class CustomerBase(BaseModel):
     secondary_phone: str | None = Field(default=None, pattern=PHONE_REGEX)
     preferred_channel_phone: PreferredPhone = PreferredPhone.PRIMARY
     whatsapp_enabled: bool = False
-
-    # === Address fields — Indian postal format ===
-    address_line_1: str = Field(min_length=1, max_length=255)
-    address_line_2: str | None = Field(default=None, max_length=255)
-    city: str = Field(min_length=1, max_length=100)
-    state: str = Field(min_length=1, max_length=100)
-    pincode: str = Field(pattern=PINCODE_REGEX)
 
     notes: str | None = None
 
@@ -58,20 +76,6 @@ class CustomerBase(BaseModel):
             return v
         if isinstance(v, str):
             return v.replace(" ", "").replace("-", "")
-        return v
-
-    @field_validator("pincode", mode="before")
-    @classmethod
-    def normalise_pincode(cls, v: str | None) -> str | None:
-        """Strip whitespace before the 6-digit regex check.
-
-        Allows users to paste "682 314" or "682314 " from forms/emails.
-        Final value stored in DB is always 6 digits with nothing else.
-        """
-        if v is None:
-            return v
-        if isinstance(v, str):
-            return v.strip().replace(" ", "")
         return v
 
 

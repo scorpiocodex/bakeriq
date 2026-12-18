@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from app.models.customer import Customer
 from app.models.pending_registration import PendingRegistration
 from app.models.registration_token import RegistrationToken
@@ -155,7 +156,12 @@ class TestPostRegistration:
 
         response = client.post(
             f"/api/v1/register/{token}",
-            json=_payload(address_line_2="Near Junction"),
+            json=_payload(
+                address_line_1=" 12 MG Road ",
+                address_line_2="Near Junction",
+                city=" Kochi ",
+                state=" Kerala ",
+            ),
         )
 
         assert response.status_code == 200
@@ -227,6 +233,19 @@ class TestPostRegistration:
             select(PendingRegistration).where(PendingRegistration.phone == PHONE)
         )
         assert reg is None
+
+    @pytest.mark.parametrize("field", ["address_line_1", "city", "state"])
+    def test_blank_required_address_preserves_token(
+        self, client: TestClient, db_session: Session, field: str
+    ):
+        token = _issue_token(db_session)
+        url = f"/api/v1/register/{token}"
+
+        response = client.post(url, json=_payload(**{field: " \t "}))
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert db_session.scalar(select(PendingRegistration)) is None
+        assert client.post(url, json=_payload()).status_code == 200
 
     def test_malformed_pincode_returns_422(
         self, client: TestClient, db_session: Session

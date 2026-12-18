@@ -105,12 +105,9 @@ def approve_registration(
         customer = pr_svc.approve(db, reg)
         db.commit()
     except ValueError as e:
-        # Defensive — service raises ValueError for incomplete rows.
-        # Shouldn't happen because webform requires name; log if it does.
+        # The service rejects incomplete rows, including older registrations.
         db.rollback()
-        logger.exception(
-            f"approve_registration: unexpected ValueError for {registration_id}"
-        )
+        logger.warning("approve_registration: invalid registration %s", registration_id)
         raise HTTPException(status_code=422, detail=str(e))
 
     # Tell the customer. Fires after the commit so a Twilio failure can't
