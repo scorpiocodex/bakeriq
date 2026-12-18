@@ -499,7 +499,7 @@ Flagged here so you know they're missing by design, not by accident:
 
 - **WebSockets** — the approvals badge polls every 30 seconds instead. Fine for a signal that arrives a few times a day; revisit if live order push lands.
 - **Background scheduler** — nothing runs on a schedule. The prep list is derived at read time precisely so it needs none.
-- **Order notifications** — no owner alerts when an order is placed, cancelled or edited, and no status updates to customers as an order moves through the chain. Only registration and approval send WhatsApp messages from a request handler. The Content Template infrastructure is in place for adding them.
+- **Order notifications** — no owner alerts when an order is placed, cancelled or edited, and no status updates to customers other than the *ready* message. Only registration, approval and marking an order ready send WhatsApp messages from a request handler. The Content Template infrastructure is in place for adding them.
 - **Raw-materials inventory** — no `raw_materials`, `recipes` or `stock_movements` tables. Stock lives on the product for sealed goods only (see [Inventory and the prep list](#inventory-and-the-prep-list) and ADR-24).
 - **Receipts and exports** — invoices are viewed on screen; there is no PDF or CSV generation.
 - **Editable business details** — the invoice header comes from `.env`; Settings has no bakery-info section.
