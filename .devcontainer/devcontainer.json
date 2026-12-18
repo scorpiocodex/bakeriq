@@ -4,11 +4,14 @@
   // What this does:
   //   - Spins up a Python 3.11 dev container (matches backend/Dockerfile)
   //   - Installs Node 20 inside it (matches frontend/Dockerfile)
-  //   - Joins the docker-compose network so api/db/redis are reachable by
-  //     hostname (e.g. db:5432, redis:6379, api:8000) from this container
+  //   - Joins the docker-compose network so api/db are reachable by
+  //     hostname (e.g. db:5432, api:8000) from this container
   //   - Mounts the repo at /workspaces/bakeriq
   //   - Configures Python (Pylance/Ruff), JS/TS (ESLint/Prettier), Tailwind,
   //     and Docker tooling
+  //
+  // Redis is on a separate network. Use docker compose exec redis redis-cli
+  // to inspect it and docker compose exec api pytest for Redis-backed tests.
   //
   // What it does NOT do:
   //   - It does NOT replace your existing `docker compose up` workflow.
@@ -40,7 +43,7 @@
   "mounts": ["source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"],
 
   // Join the docker-compose network so this container can reach the
-  // running api/db/redis services by their service names. Adjust the
+  // running api/db services by their service names. Adjust the
   // network name if your `docker compose ps` shows a different one
   // (typically `<project-folder>_default` — for you, `bakeriq`)
   "runArgs": ["--network=bakeriq"],
@@ -51,13 +54,12 @@
 
   // Forward the ports your stack uses, so you can open them from VS Code's
   // Ports panel and ctrl-click URLs in terminal output
-  "forwardPorts": [8000, 5173, 5432, 5433, 6379],
+  "forwardPorts": [8000, 5173, 5432, 5433],
   "portsAttributes": {
     "8000": { "label": "API (FastAPI)" },
     "5173": { "label": "Frontend (Vite)" },
     "5432": { "label": "Postgres (dev)" },
-    "5433": { "label": "Postgres (test)" },
-    "6379": { "label": "Redis" }
+    "5433": { "label": "Postgres (test)" }
   },
 
   // Install Python deps inside the dev container after build so Pylance

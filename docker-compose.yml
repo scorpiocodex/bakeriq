@@ -21,8 +21,8 @@ services:
     image: redis:7-alpine
     container_name: bakeriq-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    networks:
+      - redis_private
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
@@ -37,6 +37,9 @@ services:
         GID: ${GID:-1000}
     container_name: bakeriq-api
     restart: unless-stopped
+    networks:
+      - default
+      - redis_private
     env_file:
       - .env
     volumes:
@@ -60,6 +63,9 @@ services:
         GID: ${GID:-1000}
     container_name: bakeriq-worker
     restart: unless-stopped
+    networks:
+      - default
+      - redis_private
     env_file:
       - .env
     volumes:
@@ -132,3 +138,5 @@ networks:
     driver: bridge
     driver_opts:
       com.docker.network.bridge.name: bakeriq0
+  redis_private:
+    internal: true
