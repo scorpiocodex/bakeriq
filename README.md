@@ -6,13 +6,9 @@ WhatsApp-first order management platform for local bakeries. Built as a single-t
 
 ## Watch the demo
 
-[![BakeriQ demo video: from a WhatsApp message to an invoice (3 min 17 s, narrated)](docs/screenshots/demo-poster.jpg)](https://github.com/scorpiocodex/bakeriq/raw/main/docs/BakeriQ-demo.mp4)
-
-**Click the picture to download the video** (MP4, 8 MB), then open it in any video player. It is a 3 minute narrated walkthrough of the whole flow: the WhatsApp bot, the customer web app and the owner dashboard. It was recorded on 30 November 2026 with demo data, so the test count and the open items it mentions are from that date. The slide deck is [`docs/BakeriQ-workflows.pptx`](docs/BakeriQ-workflows.pptx).
-
-
 https://github.com/user-attachments/assets/7c2cb1ce-105a-41bc-a799-b68253f9947c
 
+A 3 minute narrated walkthrough of the whole flow: the WhatsApp bot, the customer web app and the owner dashboard. It was recorded on 30 November 2026 with demo data, so the test count and the open items it mentions are from that date. The slide deck is [`docs/BakeriQ-workflows.pptx`](docs/BakeriQ-workflows.pptx).
 
 ## What problem this solves
 
