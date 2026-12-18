@@ -223,7 +223,8 @@ try { Set-Clipboard -Value $webhook } catch { }
 # ---------------------------------------------------------------- 8 summary
 Step 8 'Ready'
 Write-Host ""
-Write-Host "  Owner dashboard : http://localhost:5173/app/        (owner login is in the README, dev seed only)" -ForegroundColor White
+Write-Host "  Owner dashboard : http://localhost:5173/app/        (owner@bakeriq.com and the password you chose)" -ForegroundColor White
+Write-Host "    Login refused on a restored copy? Run: docker compose exec api python -m scripts.seed_phase_2 --rotate-owner-password" -ForegroundColor DarkGray
 Write-Host "  Same, public    : $publicUrl/app/" -ForegroundColor White
 Write-Host "  API docs        : http://localhost:8000/docs" -ForegroundColor White
 Write-Host "  ngrok inspector : http://127.0.0.1:4040   (shows every message Twilio sends in)" -ForegroundColor White
