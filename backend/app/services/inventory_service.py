@@ -80,6 +80,11 @@ def list_stock(db: Session, *, low_only: bool = False) -> list[Product]:
     return list(db.scalars(stmt).all())
 
 
+def low_stock_ids(db: Session) -> set[UUID]:
+    """Take before a change, to tell afterwards what it pushed low."""
+    return {product.id for product in list_stock(db, low_only=True)}
+
+
 def count_low_stock(db: Session) -> int:
     """How many stockable products are at or below their threshold.
 

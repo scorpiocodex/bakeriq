@@ -100,7 +100,8 @@ The service layer is no longer one-file-per-resource. Phase 3 added a cluster of
 | `token_service`, `web_link_service` | Cart-link tokens and their URLs |
 | `registration_token_service` | Registration webform tokens |
 | `pending_registration_service` | The approval queue; approve/reject transitions |
-| `owner_notification_service` | Outbound alerts to the owner's phone |
+| `owner_notification_service` | WhatsApp alerts to the owner: registration, new order, low stock |
+| `customer_notification_service` | WhatsApp messages to customers: approval and order progress |
 
 **Model layer** (`backend/app/models/`) — SQLAlchemy declarative models. One file per table. Models can have computed properties and simple helper methods but **no querying** — that belongs in services.
 
@@ -155,7 +156,7 @@ Note that `.env` changes need `docker compose up -d --force-recreate`, not `rest
 
 ### Tests
 
-`backend/tests/` — pytest. Tests use a separate `db_test` database container (port 5433) so they never touch dev data. **482 tests pass** (19 December 2026).
+`backend/tests/` — pytest. Tests use a separate `db_test` database container (port 5433) so they never touch dev data. **496 tests pass** (19 December 2026).
 
 Test conventions:
 
@@ -163,7 +164,7 @@ Test conventions:
 - Each test starts from truncated tables (faster than drop/create, same isolation)
 - Tests are organised by behaviour, not by endpoint shape — `test_snapshot_survives_price_change` rather than `test_get_order_returns_200`
 
-`conftest.py` carries an autouse fixture (`mute_outbound_notifications`) that stubs out `owner_notification_service.notify_new_registration` and `customer_notification_service.notify_approved`. Without it, every suite run fires real WhatsApp messages at the owner's and a customer's phone and burns Twilio sandbox quota.
+`conftest.py` carries an autouse fixture (`mute_outbound_notifications`) that stubs out the notification functions in `owner_notification_service` and `customer_notification_service`. Without it, every suite run fires real WhatsApp messages at the owner's and a customer's phone and burns Twilio sandbox quota.
 
 ## The WhatsApp channel
 
@@ -499,7 +500,7 @@ Flagged here so you know they're missing by design, not by accident:
 
 - **WebSockets** — the approvals badge polls every 30 seconds instead. Fine for a signal that arrives a few times a day; revisit if live order push lands.
 - **Background scheduler** — nothing runs on a schedule. The prep list is derived at read time precisely so it needs none.
-- **Order notifications** — no owner alerts when an order is placed, cancelled or edited, and no status updates to customers other than the *ready* message. Only registration, approval and marking an order ready send WhatsApp messages from a request handler. The Content Template infrastructure is in place for adding them.
+- **Some notifications** — no owner alerts when an order is edited or cancelled, and no preferences screen. The order and stock messages are free-form text, so WhatsApp delivers them only within 24 hours of the recipient's last message; approved templates would be needed beyond that.
 - **Raw-materials inventory** — no `raw_materials`, `recipes` or `stock_movements` tables. Stock lives on the product for sealed goods only (see [Inventory and the prep list](#inventory-and-the-prep-list) and ADR-24).
 - **Receipts and exports** — invoices are viewed on screen; there is no PDF or CSV generation.
 - **Editable business details** — the invoice header comes from `.env`; Settings has no bakery-info section.

@@ -30,7 +30,12 @@ from app.schemas.order import (
     OrderStatusUpdate,
     OrderUpdate,
 )
-from app.services import customer_notification_service, order_service
+from app.services import (
+    customer_notification_service,
+    inventory_service,
+    order_service,
+    owner_notification_service,
+)
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -47,16 +52,16 @@ def change_order_status(
     Allowed: forward/back within received→preparing→ready→delivering, and
     cancel from any state. Forbidden: reactivating a cancelled order (422).
 
-    Moving an order into "ready" also messages the customer on WhatsApp.
+    A step forward, or a cancellation, also messages the customer on WhatsApp.
+    A repeated request or a step back stays silent.
 
     Returns the updated order with full detail.
     """
     previous = order_service.get_order(db, order_id).status
     order = order_service.change_status(db, order_id, payload.status)
     result = OrderOut.model_validate(order)
-    # Only on the change into ready, so a repeated request stays silent.
-    if order.status == OrderStatus.ready and previous != OrderStatus.ready:
-        customer_notification_service.notify_order_ready(db, order)
+    if order_service.is_news_to_customer(previous, order.status):
+        customer_notification_service.notify_order_status(db, order)
     return result
 
 
@@ -72,9 +77,13 @@ def create_order(
 ):
     """Create a new order. Items are snapshotted (name/price/unit captured
     now); total computed from subtotals. 404 if customer missing, 422 if any
-    product is invalid/inactive or items is empty."""
+    product is invalid/inactive or items is empty. The owner is messaged if
+    this leaves a product low on stock."""
+    low_before = inventory_service.low_stock_ids(db)
     order = order_service.create_order(db, payload)
-    return OrderOut.model_validate(order)
+    result = OrderOut.model_validate(order)
+    owner_notification_service.notify_low_stock(db, already_low=low_before)
+    return result
 
 
 @router.get(
@@ -155,9 +164,13 @@ def update_order(
 ):
     """Edit order date/notes and optionally replace items (re-snapshotted,
     total recomputed). Status is NOT changed here — use the status endpoint.
-    404 if not found, 422 if a provided item is invalid/inactive."""
+    404 if not found, 422 if a provided item is invalid/inactive. The owner is
+    messaged if new items leave a product low on stock."""
+    low_before = inventory_service.low_stock_ids(db)
     order = order_service.update_order(db, order_id, payload)
-    return OrderOut.model_validate(order)
+    result = OrderOut.model_validate(order)
+    owner_notification_service.notify_low_stock(db, already_low=low_before)
+    return result
 
 
 @router.delete(

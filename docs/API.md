@@ -119,7 +119,7 @@ All JWT-authed.
 | `POST /api/v1/orders` | Create: `{ customer_id, items: [{ product_id, quantity }], order_date?, status?, notes? }`. Lines are snapshotted (name, price, unit) and stock for stockable items is deducted. Returns 201 |
 | `GET /api/v1/orders/{order_id}` | Detail, with the customer summary and full line items |
 | `PUT /api/v1/orders/{order_id}` | Edit `order_date`, `notes` and/or `items`. If `items` is sent, the lines are rebuilt and re-snapshotted, the total recomputed, and stock restored then re-deducted. Status is **not** changed here |
-| `PATCH /api/v1/orders/{order_id}/status` | Move the order: body `{ "status": "received" \| "preparing" \| "ready" \| "delivering" \| "cancelled" }`. Moving into `cancelled` restores stock. Moving into `ready` messages the customer on WhatsApp if they are active and WhatsApp-enabled; a failed send doesn't fail the request |
+| `PATCH /api/v1/orders/{order_id}/status` | Move the order: body `{ "status": "received" \| "preparing" \| "ready" \| "delivering" \| "cancelled" }`. Moving into `cancelled` restores stock. A step forward (`preparing`, `ready`, `delivering`) or a cancellation messages the customer on WhatsApp if they are active and WhatsApp-enabled; a repeat or a step back does not; a failed send doesn't fail the request |
 | `DELETE /api/v1/orders/{order_id}` | Hard-delete the order and its lines (204). Meant for genuine mistakes such as a test order; prefer cancelling, which keeps the record. Stock the order held is restored first, as on cancel (a cancelled order already restored it, so it isn't restored twice) |
 
 Status rules are in [`ARCHITECTURE.md`](ARCHITECTURE.md#order-status-lifecycle): forward and backward moves along the chain are allowed, `cancelled` is reachable from any state and is terminal.
@@ -170,7 +170,7 @@ Tokens of kind `new`, `reorder` and `edit` last 30 minutes.
 |---|---|
 | `GET /api/v1/cart/{token}` | Load the cart: `{ token, kind, customer: { id, name }, items, total, menu }`. `menu` is today's available products, each with an `is_low_stock` flag |
 | `POST /api/v1/cart/{token}` | Save the in-progress cart (`{ items: [{ product_id, quantity }] }`) to Redis. Does **not** create an order. Returns `{ ok, items, total }` |
-| `POST /api/v1/cart/{token}/place` | Same body. Drops unavailable products, rejects an empty cart (422), creates the real order, consumes the token, clears the cart and sends the WhatsApp confirmation (best-effort). Returns `{ ok, order_id, total, items }` |
+| `POST /api/v1/cart/{token}/place` | Same body. Drops unavailable products, rejects an empty cart (422), creates the real order, consumes the token, clears the cart, sends the WhatsApp confirmation and alerts the owner, adding a low-stock alert if the order pushed a product to its threshold (all best-effort). Returns `{ ok, order_id, total, items }` |
 
 A bad, expired or consumed token returns **404**.
 
