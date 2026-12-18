@@ -116,9 +116,9 @@ All JWT-authed.
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/v1/orders` | List newest-first. Query: `skip`, `limit`, `status`, `customer_id`, `order_date`. Returns compact rows (each with an `item_count`, no line items) plus pagination info |
-| `POST /api/v1/orders` | Create: `{ customer_id, items: [{ product_id, quantity }], order_date?, status?, notes? }`. Lines are snapshotted (name, price, unit) and stock for stockable items is deducted. Returns 201 |
+| `POST /api/v1/orders` | Create: `{ customer_id, items: [{ product_id, quantity }], order_date?, status?, notes? }`. Lines are snapshotted (name, price, unit) and stock for stockable items is deducted. Returns 201. The owner is messaged if this takes a product to its low-stock threshold (best-effort). |
 | `GET /api/v1/orders/{order_id}` | Detail, with the customer summary and full line items |
-| `PUT /api/v1/orders/{order_id}` | Edit `order_date`, `notes` and/or `items`. If `items` is sent, the lines are rebuilt and re-snapshotted, the total recomputed, and stock restored then re-deducted. Status is **not** changed here |
+| `PUT /api/v1/orders/{order_id}` | Edit `order_date`, `notes` and/or `items`. If `items` is sent, the lines are rebuilt and re-snapshotted, the total recomputed, and stock restored then re-deducted. Status is **not** changed here. The owner is messaged if this takes a product to its low-stock threshold (best-effort). |
 | `PATCH /api/v1/orders/{order_id}/status` | Move the order: body `{ "status": "received" \| "preparing" \| "ready" \| "delivering" \| "cancelled" }`. Moving into `cancelled` restores stock. A step forward (`preparing`, `ready`, `delivering`) or a cancellation messages the customer on WhatsApp if they are active and WhatsApp-enabled; a repeat or a step back does not; a failed send doesn't fail the request |
 | `DELETE /api/v1/orders/{order_id}` | Hard-delete the order and its lines (204). Meant for genuine mistakes such as a test order; prefer cancelling, which keeps the record. Stock the order held is restored first, as on cancel (a cancelled order already restored it, so it isn't restored twice) |
 
