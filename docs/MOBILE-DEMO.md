@@ -19,7 +19,9 @@ through Twilio and your ngrok tunnel to the bot.
    - *Unknown number* means the demo starts with onboarding (best for a first-time audience).
    - *Already a customer* means you can start at "Ordering", or run `demo.bat reset`
      (asks you to type YES) to make the phone a brand-new number again.
-6. **Laptop:** open `http://localhost:5173/app/` and sign in as the owner (dev login is in the README).
+6. **Laptop:** open `http://localhost:5173/app/` and sign in as the owner
+   (`owner@bakeriq.com` and the password you chose). A database restored from an older copy still has the
+   old published password, which is refused: [set a new one](DEVELOPMENT.md#rotating-the-old-seeded-owner-password) first.
    Keep the Approvals page and `http://127.0.0.1:4040` (ngrok inspector) in tabs.
 7. **Phone:** turn on do-not-disturb so nothing else interrupts, and keep the screen awake.
 
