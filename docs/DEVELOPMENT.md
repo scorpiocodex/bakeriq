@@ -54,7 +54,7 @@ make test         # Full backend suite, verbose
 make test-fast    # Same suite, stop at the first failure (-x)
 ```
 
-Tests run inside the api container against the `db_test` database on port 5433. Your dev data on port 5432 is untouched. **496 tests, all passing** (19 December 2026, about 90 seconds). There is no coverage tooling configured.
+Tests run inside the api container against the `db_test` database on port 5433. Your dev data on port 5432 is untouched. **504 tests, all passing** (19 December 2026, about 90 seconds). There is no coverage tooling configured.
 
 To run a single test or module:
 

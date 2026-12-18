@@ -12,6 +12,9 @@ the same Twilio Content Template rendering.
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from app.core.config import settings
 from app.services.reply import Reply
 
@@ -167,6 +170,25 @@ def registration_link_reply(token: str, link: str) -> Reply:
     )
 
 
+def plain_name(name: str, limit: int = 60) -> str:
+    """Make a name someone else typed safe to put in a message to the owner.
+
+    Customers choose their own name, so it could carry extra lines, a fake
+    total or a link. This keeps one line of letters (any script), digits and
+    the punctuation names use, with nothing WhatsApp would make tappable.
+    """
+    text = "".join(
+        ch
+        if unicodedata.category(ch)[0] in "LMN" or ch in "'’&(),.-\u200c\u200d"
+        else " "
+        for ch in name
+    )
+    if sum(ch.isdigit() for ch in text) > 6:  # a phone or account number
+        text = "".join(" " if ch.isdigit() else ch for ch in text)
+    text = re.sub(r"\.(?=\S)", ". ", text)  # "example.com" would become a link
+    return " ".join(text.split())[:limit] or "a customer"
+
+
 def owner_registration_notification_reply(name: str, phone: str) -> Reply:
     """Owner-facing notification card when a new pending registration lands.
 
@@ -174,6 +196,7 @@ def owner_registration_notification_reply(name: str, phone: str) -> Reply:
     Body: 'New registration:\\n{{1}} — {{2}}\\n\\nTap to review on the dashboard.'
     Buttons: [Open dashboard] → dashboard URL
     """
+    name = plain_name(name)
     sid = settings.CONTENT_SID_OWNER_NOTIFICATION
     dashboard_url = settings.PUBLIC_BASE_URL.rstrip("/") + "/app/approvals"
     if sid is None:

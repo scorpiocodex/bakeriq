@@ -26,7 +26,10 @@ from app.core.config import settings
 from app.models.order import Order
 from app.services import conversation_log, inventory_service, whatsapp_sender
 from app.services.reply import Reply
-from app.services.template_replies import owner_registration_notification_reply
+from app.services.template_replies import (
+    owner_registration_notification_reply,
+    plain_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +117,7 @@ def notify_new_order(db: Session, order: Order) -> None:
         )
         _send_to_owner(
             db,
-            f"🛒 New order #{str(order_id)[:8]} from {order.customer.name}\n"
+            f"🛒 New order #{str(order_id)[:8]} from {plain_name(order.customer.name)}\n"
             f"{lines}\n"
             f"Total: ₹{float(order.total_amount):.2f}\n\n"
             f"{_dashboard('orders')}",
