@@ -6,9 +6,8 @@ exec so the password prompt works)
 
 Why this exists: POST /api/v1/auth/register now needs a logged-in superuser,
 so on a database nobody has logged in to yet there is no way to make the
-first account through the API. The seed script can't fill that gap — it
-wipes and refills demo data and carries a published password. This creates
-one account and touches nothing else.
+first account through the API. The seed script is for development fixtures.
+This command creates one account and touches nothing else.
 
 The password is read from a hidden prompt, or from the
 BAKERIQ_OWNER_PASSWORD environment variable when there is no terminal. It is
@@ -59,7 +58,7 @@ def create_owner(
     return user
 
 
-def _read_password() -> str:
+def read_password() -> str:
     from_env = os.environ.get("BAKERIQ_OWNER_PASSWORD")
     if from_env:
         return from_env
@@ -80,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", default=None, help="full name shown in the dashboard")
     args = parser.parse_args(argv)
 
-    password = _read_password()
+    password = read_password()
 
     db = SessionLocal()
     try:

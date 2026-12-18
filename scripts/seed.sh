@@ -40,8 +40,9 @@ run_with_spinner "Clearing existing customers, products, categories" \
   docker compose exec -T db psql -U bakeriq -d bakeriq -c \
   "DELETE FROM products; DELETE FROM categories; DELETE FROM customers;"
 
-run_with_spinner "Inserting customers, categories, products" \
-  docker compose exec -T api python -m scripts.seed_phase_2
+seed_exec=(docker compose exec)
+[[ -t 0 ]] || seed_exec+=(-T)
+"${seed_exec[@]}" api python -m scripts.seed_phase_2
 
 customer_count=$(docker compose exec -T db psql -U bakeriq -d bakeriq -tAc \
   "SELECT count(*) FROM customers")

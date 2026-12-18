@@ -155,8 +155,8 @@ if ($hasTables -eq 't') {
     if ($LASTEXITCODE -ne 0) { Fail 'Creating the database tables failed. Run "docker compose logs api".' }
     if (-not (Test-Path $dump)) {
         Write-Host '  ...empty database: adding the sample products, customers and owner login' -ForegroundColor DarkGray
-        & docker compose exec -T api python -m scripts.seed_phase_2
-        if ($LASTEXITCODE -ne 0) { Fail 'Adding the sample data failed.' }
+        & docker compose exec api python -m scripts.seed_phase_2
+        if ($LASTEXITCODE -ne 0) { Fail 'Adding the sample data failed. Retry with: docker compose exec api python -m scripts.seed_phase_2' }
     }
     Ok 'database ready'
 }

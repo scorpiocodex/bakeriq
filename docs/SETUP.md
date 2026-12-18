@@ -221,7 +221,13 @@ This prompts for confirmation, then drops the schema, re-runs all migrations, an
 Visit `http://localhost:5173` and log in with:
 
 - Email: `owner@bakeriq.com`
-- Password: `bakeriqowner`
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:7f4bbc94137378a7e94a0ba0119a3858a5fb4bf074fc5d33d880d9acde40619d -->
+
+- Password: the one you chose at the hidden seed prompt.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 That account exists only because `make reset-db` seeded it (the seed refuses to run unless `ENVIRONMENT` is a development value). On a database you haven't seeded, create the first account with `docker compose exec -it api python -m scripts.create_owner --email you@example.com --name "Your Name"`; it asks for a password and makes a superuser. Only a superuser can create further accounts (`POST /api/v1/auth/register`).
 

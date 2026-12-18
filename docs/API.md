@@ -22,14 +22,20 @@ This document is the "what exists and roughly what it does" view. Use Swagger wh
 
 ### `POST /api/v1/auth/login`
 
-Exchange email + password for a JWT. The body is **form-encoded** (OAuth2 password flow), and the email goes in the `username` field.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0a4fd70e3f943b923775faa8b81744dea8855b701dd221ea64bc55211dca0ff4 -->
+
+Exchange email + password for a JWT. The body is **form-encoded** (OAuth2 password flow), and the email goes in the `username` field. URL encode the password chosen during owner setup.
 
 ```
 POST /api/v1/auth/login
 Content-Type: application/x-www-form-urlencoded
 
-username=owner@bakeriq.com&password=bakeriqowner
+username=owner@bakeriq.com&password=<url-encoded-owner-password>
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **Response 200:** `{ "access_token": "<JWT>", "token_type": "bearer" }`. Tokens last 7 days.
 

@@ -14,7 +14,7 @@
 #     requires disconnecting clients first; schema reset is simpler and faster
 #   - Seed script runs inside the api container (so it has access to models,
 #     SQLAlchemy session config, settings — same as application code does)
-#   - The admin user (owner@bakeriq.com / bakeriqowner) is re-seeded every
+#   - The owner (owner@bakeriq.com) gets a new password every
 #     run because the schema drop wiped the users table along with everything
 #     else. Without re-seeding, login breaks after every reset.
 
@@ -47,8 +47,9 @@ run_with_spinner "Running migrations" \
   docker compose exec -T api alembic upgrade head
 
 # --- Step 3: run the seed script ----------------------------------------------
-run_with_spinner "Seeding admin user, customers, categories, products" \
-  docker compose exec -T api python -m scripts.seed_phase_2
+seed_exec=(docker compose exec)
+[[ -t 0 ]] || seed_exec+=(-T)
+"${seed_exec[@]}" api python -m scripts.seed_phase_2
 
 # --- Step 4: print summary ----------------------------------------------------
 customer_count=$(docker compose exec -T db psql -U bakeriq -d bakeriq -tAc \
@@ -67,5 +68,5 @@ order_count=$(docker compose exec -T db psql -U bakeriq -d bakeriq -tAc \
 echo
 echo "  ${C_GREEN}${C_BOLD}Done.${C_RESET}"
 status_info "${user_count} user, ${customer_count} customers, ${category_count} categories, ${product_count} products, ${default_order_count} default orders, ${order_count} orders"
-status_info "Login: owner@bakeriq.com / bakeriqowner"
+status_info "Login: owner@bakeriq.com with the password supplied during seeding"
 echo

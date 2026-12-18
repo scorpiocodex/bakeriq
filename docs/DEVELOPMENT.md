@@ -136,7 +136,23 @@ Drops, recreates, migrates, and seeds the dev database. Wipes everything. Useful
 
 The seed script is `backend/scripts/seed_phase_2.py`. It creates the owner user, customers, categories, products, default-order templates and orders — the Phase 2 data set. It does **not** seed stock tracking (no product is stockable), conversations, registrations or tokens. If you need those, create them from the dashboard, by hand or via the bot.
 
-The owner it creates has a fixed, published password (see the README), so the script refuses to run unless `ENVIRONMENT` is `development`, `dev`, `local` or `test`. A database that isn't seeded gets its first account from `docker compose exec -it api python -m scripts.create_owner --email you@example.com --name "Your Name"`; after that, a superuser adds accounts through `POST /api/v1/auth/register` (see [ADR-28](DECISIONS.md#adr-28--account-creation-is-superuser-only-and-the-first-owner-comes-from-a-script)).
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:18d69244a48d475b6063a37d76d126381d1968fedfbe39891f4dd9b3e1b9e435 -->
+
+The seed is limited to `ENVIRONMENT=development`, `dev`, `local` or `test`. When creating the owner, it reads the password from a hidden prompt or from `BAKERIQ_OWNER_PASSWORD` in the API container's environment for automation. Ordinary reseeding preserves an existing owner and password. An unseeded database can instead create its first account with `docker compose exec api python -m scripts.create_owner --email you@example.com --name "Your Name"`.
+
+### Rotating the old seeded owner password
+
+The API rejects the old published password even on databases or restored demos that still store its hash. To restore login without resetting fixture data, run this in the development stack and choose a new password:
+
+```bash
+docker compose exec api python -m scripts.seed_phase_2 --rotate-owner-password
+```
+
+If an older version was publicly exposed with that credential, also rotate `SECRET_KEY` and recreate the API container before reopening the tunnel. A password change alone does not invalidate existing JWTs; changing the signing key signs out all dashboard users. Review accounts and sensitive data changes made while the instance was exposed.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Working on the WhatsApp channel
 

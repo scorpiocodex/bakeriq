@@ -4,13 +4,14 @@ Run as: python -m scripts.seed_phase_2
 (from inside the api container, with /app as cwd)
 
 What this seeds:
-  - 1 admin user: owner@bakeriq.com / bakeriqowner
+  - 1 admin user: owner@bakeriq.com with an operator-selected password
   - 8 customer fixtures with full Indian-postal-format addresses
   - 5 categories (savoury, sweet, cake, bread, other)
   - 8 product fixtures referencing categories
 
 Idempotency:
-  - Admin user: skipped if email already exists (so re-running this is safe)
+  - Admin user: skipped if email already exists unless explicitly rotating
+    the old published credential with --rotate-owner-password.
   - Customers, categories, products: NOT individually deduplicated. The
     bash callers (reset-db.sh, seed.sh) clear these tables before running
     this script.
@@ -23,24 +24,31 @@ via `make reset-db`.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from decimal import Decimal
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.core.security import get_password_hash
+from app.core.security import (
+    SEEDED_OWNER_EMAIL,
+    get_password_hash,
+    has_legacy_seeded_owner_password,
+)
 from app.models.category import Category
 from app.models.customer import Customer, PreferredPhone
 from app.models.default_order import DefaultOrder, DefaultOrderItem
 from app.models.order import Order, OrderItem, OrderStatus
 from app.models.product import Product
 from app.models.user import User
+from app.schemas.user import UserCreate
+from pydantic import ValidationError
+
+from scripts.create_owner import read_password
 
 # === Admin user fixture ======================================================
 ADMIN_USER_FIXTURE = {
-    "email": "owner@bakeriq.com",
     "full_name": "Bakery Owner",
-    "password": "bakeriqowner",  # plaintext; hashed before insert
     "is_active": True,
     "is_superuser": True,
 }
@@ -343,19 +351,41 @@ DEFAULT_ORDER_FIXTURES = [
 ]
 
 
-def _seed_admin_user(db) -> None:
-    """Insert the admin user. Skipped if a user with this email already exists."""
-    existing = db.query(User).filter(User.email == ADMIN_USER_FIXTURE["email"]).first()
-    if existing is not None:
-        return
+def _new_owner_password_hash() -> str:
+    password = read_password()
+    try:
+        data = UserCreate(email=SEEDED_OWNER_EMAIL, password=password)
+    except ValidationError as exc:
+        raise SystemExit(f"Invalid owner password: {exc.errors()[0]['msg']}") from None
+    password_hash = get_password_hash(data.password)
+    if has_legacy_seeded_owner_password(SEEDED_OWNER_EMAIL, password_hash):
+        raise SystemExit(
+            "Choose a password different from the old published seed password."
+        )
+    return password_hash
 
-    fixture = ADMIN_USER_FIXTURE.copy()
-    plaintext_password = fixture.pop("password")
-    user = User(
-        password_hash=get_password_hash(plaintext_password),
-        **fixture,
-    )
-    db.add(user)
+
+def _seed_admin_user(db, *, rotate_password: bool = False) -> bool:
+    existing = db.query(User).filter(User.email == SEEDED_OWNER_EMAIL).first()
+    if rotate_password:
+        if existing is None or not has_legacy_seeded_owner_password(
+            existing.email, existing.password_hash
+        ):
+            raise SystemExit(
+                "No seeded owner with the old published password; nothing changed."
+            )
+        existing.password_hash = _new_owner_password_hash()
+    elif existing is None:
+        db.add(
+            User(
+                email=SEEDED_OWNER_EMAIL,
+                password_hash=_new_owner_password_hash(),
+                **ADMIN_USER_FIXTURE,
+            )
+        )
+    else:
+        return False
+    return True
 
 
 def _seed_customers(db) -> None:
@@ -488,14 +518,21 @@ DEV_ENVIRONMENTS = {"development", "dev", "local", "test"}
 
 
 def main() -> int:
-    # The admin fixture above has a published password. Refuse to plant it
-    # anywhere that isn't marked as a development environment; a real
-    # deployment creates its owner with `python -m scripts.create_owner`.
-    if settings.ENVIRONMENT.strip().lower() not in DEV_ENVIRONMENTS:
+    parser = argparse.ArgumentParser(description="Seed BakeriQ development fixtures.")
+    parser.add_argument(
+        "--rotate-owner-password",
+        action="store_true",
+        help="replace an existing published seed password without reseeding data",
+    )
+    args = parser.parse_args()
+
+    if (
+        not args.rotate_owner_password
+        and settings.ENVIRONMENT.strip().lower() not in DEV_ENVIRONMENTS
+    ):
         print(
             f"Refusing to seed: ENVIRONMENT is {settings.ENVIRONMENT!r}, not a "
-            "development environment. The seed data includes a fixed admin "
-            "password. Create the owner with `python -m scripts.create_owner` "
+            "development environment. Create the owner with `python -m scripts.create_owner` "
             "instead.",
             file=sys.stderr,
             flush=True,
@@ -504,7 +541,11 @@ def main() -> int:
 
     db = SessionLocal()
     try:
-        _seed_admin_user(db)
+        owner_changed = _seed_admin_user(db, rotate_password=args.rotate_owner_password)
+        if args.rotate_owner_password:
+            db.commit()
+            print(f"Changed password for {SEEDED_OWNER_EMAIL}.", flush=True)
+            return 0
         _seed_customers(db)
         categories_by_name = _seed_categories(db)
         _seed_products(db, categories_by_name)
@@ -514,7 +555,8 @@ def main() -> int:
         db.commit()
 
         print(
-            f"Inserted admin user + {len(CUSTOMER_FIXTURES)} customers + "
+            f"{'Created' if owner_changed else 'Kept existing'} owner {SEEDED_OWNER_EMAIL}. "
+            f"Inserted {len(CUSTOMER_FIXTURES)} customers + "
             f"{len(CATEGORY_FIXTURES)} categories + {len(PRODUCT_FIXTURES)} products + "
             f"{len(DEFAULT_ORDER_FIXTURES)} default orders + "
             f"{len(ORDER_FIXTURES)} orders",

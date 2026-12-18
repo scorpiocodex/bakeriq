@@ -58,11 +58,13 @@ Then open:
 - **API docs (Swagger UI):** http://localhost:8000/docs
 - **API docs (ReDoc):** http://localhost:8000/redoc
 
-**Login credentials (development seed only):**
+<!-- coderabbit-ai-generated:v1 -->
 
-| Email | Password |
-|---|---|
-| `owner@bakeriq.com` | `bakeriqowner` |
+<!-- coderabbit-ai-generated-section:v1:48fa0f759b74afd7090547a53225160c8bfe5f9f36486f7972617d3cbb263808 -->
+
+Log in as `owner@bakeriq.com` with the password you chose at the hidden seed prompt. For an existing database that used the old published password, follow the [owner password rotation steps](docs/DEVELOPMENT.md#rotating-the-old-seeded-owner-password).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 The seed script refuses to run unless `ENVIRONMENT` is a development value. That is a safety net for a deployment that sets `ENVIRONMENT` (the default is `development`), not a guarantee, so never run the seed against a real database. For a database that wasn't seeded, create the first account with `docker compose exec -it api python -m scripts.create_owner --email you@example.com --name "Your Name"`. After that, a superuser creates further accounts through `POST /api/v1/auth/register`, which is not open to the public.
 
