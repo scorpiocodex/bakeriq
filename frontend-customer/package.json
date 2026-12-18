@@ -22,5 +22,8 @@
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.14",
     "vite": "^6.4.6"
+  },
+  "overrides": {
+    "semver@6": "6.3.2"
   }
 }
