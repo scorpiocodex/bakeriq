@@ -10,6 +10,10 @@ WhatsApp-first order management platform for local bakeries. Built as a single-t
 
 **Click the picture to download the video** (MP4, 8 MB), then open it in any video player. It is a 3 minute narrated walkthrough of the whole flow: the WhatsApp bot, the customer web app and the owner dashboard. It was recorded on 30 November 2026 with demo data, so the test count and the open items it mentions are from that date. The slide deck is [`docs/BakeriQ-workflows.pptx`](docs/BakeriQ-workflows.pptx).
 
+
+https://github.com/user-attachments/assets/7c2cb1ce-105a-41bc-a799-b68253f9947c
+
+
 ## What problem this solves
 
 Local bakeries take orders informally — WhatsApp messages, regulars who order "the usual" every morning. The owner mentally tracks who's getting what, the chef prepares based on a verbal handoff, and nothing is written down until billing time.
