@@ -26,7 +26,10 @@ from app.services import category_service
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-router = APIRouter(prefix="/categories", tags=["categories"])
+# Limit catalog JSON before FastAPI buffers it or runs auth dependencies.
+router = APIRouter(
+    prefix="/categories", tags=["categories"], max_body_size=64 * 1024
+)
 
 
 @router.get("", response_model=CategoryListResponse)
