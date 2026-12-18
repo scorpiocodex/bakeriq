@@ -1,6 +1,6 @@
 # Roadmap
 
-What shipped, what was built differently than planned, and what was left unbuilt. Last updated 23 November 2026. The code described here is `main` as the internship work left it (last commit 23 July 2026), plus the follow-up fixes of 23 November 2026 listed under [Known issues](#known-issues).
+What shipped, what was built differently than planned, and what was left unbuilt. Last updated 19 December 2026. The code described here is `main`: the internship work (last commit 23 July 2026) plus the later fixes and the order-ready notification. See [Known issues](#known-issues).
 
 ## Completion summary
 
@@ -18,7 +18,7 @@ Not everything on the original plan was built, and two phases were built differe
 | UI polish pass | ✓ Complete | Formatters, brand mark, status icons, contrast |
 | 3 — WhatsApp + LLM parser | ✓ Complete | The conversational ordering channel |
 | 3.5 — Mobile owner approval | ✓ Complete | Owner approves new customer registrations from their phone |
-| 4 — Notifications | Partly built | Registration and approval notifications only |
+| 4 — Notifications | Partly built | Registration, approval and order-ready notifications |
 | 5 — Inventory | Built, simplified | Stock counts on products, stock deduction, prep list — not the raw-materials design |
 | 6 — Billing | Built, simplified | Owner billing views and invoices, customer invoice link on WhatsApp — no PDF or CSV |
 | Testing & deployment | Not built | No CI, end-to-end tests or deployment configuration |
@@ -124,12 +124,13 @@ Verified end to end from a real phone: registration form → owner card → tap 
 
 - **Owner notification of new registrations** — the Phase 3.5 `bakeriq_owner_notification` card.
 - **Customer notification on approval** — when the owner approves a registration, the customer receives a `bakeriq_approved` Content Template ("you're approved") with New order and Menu buttons. Best-effort: a Twilio failure never blocks the approval.
+- **Order ready** — marking an order *ready* sends the customer a WhatsApp message (added December 2026). Best-effort, like the approval message.
 - **Low-stock visibility** — shown to customers in the menu and to the owner on the Inventory page (see Phase 5). There is no WhatsApp alert to the owner.
 
 **Not built** — the code has no trace of these:
 
 - Owner alerts when an order is placed, cancelled or edited
-- Status updates to customers as an order moves preparing → ready → delivering
+- Status updates to customers for *preparing*, *delivering* or *cancelled*
 - A notification-preferences screen
 - A background scheduler (nothing runs on a schedule)
 
@@ -167,7 +168,7 @@ Built and shipped:
 
 **Goal as planned:** make it deployable and durable enough to run in production for the bakery.
 
-The repository has no `.github/` workflows, no Playwright (or other end-to-end) tests, no hosting configuration, and no monitoring or backup setup, and no web server configuration for production. Verification during development was the backend pytest suite plus manual runs against the Twilio sandbox (`make whatsapp-smoke`).
+The repository has no `.github/` workflows, no Playwright (or other end-to-end) tests, no hosting configuration, and no monitoring or backup setup and no web server configuration for production. Verification during development was the backend pytest suite plus manual runs against the Twilio sandbox (`make whatsapp-smoke`).
 
 ---
 
@@ -185,10 +186,16 @@ Found while verifying this documentation against the code on 23 November 2026. M
 - **Comments and messages that overstated what `make dev-up` does.** They said it auto-recovers from a rotated ngrok hostname and recreates the cart-link template; it can't (see below). The scripts' comments and output now say what they actually do. Behaviour is unchanged.
 - **Stale comments.** `register.py` described the owner notification as a TODO although it is implemented, and the template bootstrap's docstring listed five `CONTENT_SID_*` values and the root `.env` where it writes nine to `backend/.env`.
 
+### Fixed on 19 December 2026
+
+- **The seeded owner login had a published password.** The seed script now asks for one, and login refuses the old one.
+- **No limit on sign-in attempts,** and passwords over 72 bytes were silently cut off.
+- **Services were reachable from the local network.** Ports are now published on this machine only.
+- **The free-text order task trusted the recipient in the queued job.** It now replies only to the customer's own number.
+
 ### Still open
 
 - **`make dev-up` still can't repair a stale template URL.** `ngrok-check` compares the live tunnel with `PUBLIC_BASE_URL` in `.env` (never with Twilio), and `templates-refresh` runs the bootstrap, which skips templates that already exist. A real fix would have to read each template's URL from Twilio and then delete and recreate templates on the live account, which wasn't attempted. A static ngrok domain avoids the problem; otherwise follow [The ngrok hostname problem](DEVELOPMENT.md#the-ngrok-hostname-problem). Read from the scripts, not exercised against a live Twilio account.
-- **The seeded owner login** (`owner@bakeriq.com`) is a development fixture with a published password. The seed script now only runs in a development `ENVIRONMENT`, but anyone who runs it there gets that password.
 - **Superuser gates only account creation.** Every active account can use every dashboard endpoint, so any account is effectively staff-level. There is no role model beyond that.
 - **Lint and format tooling isn't enforced.** The tools are installed and configured in the devcontainer, but there is no CI, pre-commit hook or `lint` script, and the existing code doesn't pass them (262 ruff findings, 10 files black would reformat, isort flags more than half). Enforcing them means a one-off formatting pass first; see [DEVELOPMENT.md](DEVELOPMENT.md#code-style).
 - **No owner low-stock alert exists.** Low stock is shown on the dashboard and to the customer while ordering, but nothing messages the owner.
