@@ -242,7 +242,9 @@ async function recordScene(browser, s) {
   const lp = await login.newPage();
   await lp.goto("http://localhost:5173/app/login");
   await lp.getByRole("textbox", { name: /email/i }).fill("owner@bakeriq.com");
-  await lp.getByRole("textbox", { name: /password/i }).fill("bakeriqowner"); // documented dev seed account
+  const password = process.env.BAKERIQ_OWNER_PASSWORD;
+  if (!password) throw new Error("Set BAKERIQ_OWNER_PASSWORD for the demo recorder.");
+  await lp.getByRole("textbox", { name: /password/i }).fill(password);
   await lp.getByRole("button", { name: /sign in/i }).click();
   await lp.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 15000 });
   STATE = await login.storageState();
